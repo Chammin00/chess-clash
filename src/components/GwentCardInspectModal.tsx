@@ -7,10 +7,10 @@ import {
   TouchableOpacity,
   Image,
   ScrollView,
-  Platform,
 } from 'react-native';
 import { GwentCard } from '../types/gwent';
 import { GameStudioEngine } from '../services/gameStudioEngine';
+import { resolveGwentArt } from '../data/assetRegistry';
 
 interface Props {
   card: GwentCard | null;
@@ -48,13 +48,11 @@ export const GwentCardInspectModal: React.FC<Props> = ({ card, visible, onClose 
           {/* Body Content */}
           <ScrollView contentContainerStyle={styles.scrollBody}>
             <View style={styles.artFrameContainer}>
-              {Platform.OS === 'web' && (
-                <Image
-                  source={{ uri: card.artUrl }}
-                  style={styles.largeArtImage}
-                  resizeMode="cover"
-                />
-              )}
+              <Image
+                source={resolveGwentArt(card.artUrl)}
+                style={styles.largeArtImage}
+                resizeMode="cover"
+              />
               {card.isHero && <View style={styles.heroGoldenBorder} />}
 
               {/* Power Banner */}

@@ -5,13 +5,14 @@ import {
   StyleSheet,
   TouchableOpacity,
   ScrollView,
-  Alert,
   Modal,
 } from 'react-native';
 import { PlayerProfile } from '../types/mmr';
 import { BattlePassState } from '../types/monetization';
 import { BATTLE_PASS_TIERS, BATTLE_PASS_SEASON } from '../config/monetization';
 import { BattlePassService } from '../services/battlePassService';
+import { AppFeedback } from '../components/AppFeedbackProvider';
+import { GlyphIcon } from '../components/GlyphIcon';
 
 interface Props {
   profile: PlayerProfile;
@@ -45,9 +46,9 @@ export const BattlePassScreen: React.FC<Props> = ({
     if (res.success) {
       onProfileUpdate(res.updatedProfile);
       onPassStateUpdate(res.state);
-      Alert.alert('Reward Claimed! 🎉', 'Your inventory has been updated.');
+      AppFeedback.notify('Reward Claimed', 'Your inventory has been updated.', 'success');
     } else {
-      Alert.alert('Cannot Claim', res.error || 'Reward not available yet.');
+      AppFeedback.notify('Cannot Claim', res.error || 'Reward not available yet.', 'warning');
     }
   };
 
@@ -60,14 +61,15 @@ export const BattlePassScreen: React.FC<Props> = ({
       onProfileUpdate(res.updatedProfile);
       onPassStateUpdate(res.state);
       setShowUnlockModal(false);
-      Alert.alert(
-        'Premium Unlocked! 👑',
+      AppFeedback.notify(
+        'Premium Unlocked',
         isBundle
-          ? 'Unlocked Premium Track + 10 Bonus Levels & Mythic Card Back!'
-          : 'Unlocked all Premium Track rewards!'
+          ? 'Unlocked Premium Track + 10 bonus tiers and card back.'
+          : 'Unlocked all Premium Track rewards.',
+        'success'
       );
     } else {
-      Alert.alert('Gems Required', res.error || 'Not enough gems to unlock.');
+      AppFeedback.notify('Gems Required', res.error || 'Not enough gems to unlock.', 'warning');
     }
   };
 
@@ -76,11 +78,12 @@ export const BattlePassScreen: React.FC<Props> = ({
       {/* Top Bar */}
       <View style={styles.topBar}>
         <TouchableOpacity style={styles.backBtn} onPress={onBack}>
-          <Text style={styles.backText}>‹ BACK</Text>
+          <GlyphIcon name="back" size={14} color="#8B949E" />
+          <Text style={styles.backText}>Lobby</Text>
         </TouchableOpacity>
-        <Text style={styles.screenTitle}>ASCENDANT BATTLE PASS</Text>
+        <Text style={styles.screenTitle}>Season Pass</Text>
         <View style={styles.currencyPill}>
-          <Text style={styles.curIcon}>💎</Text>
+          <GlyphIcon name="gem" size={12} color="#58A6FF" style={{ marginRight: 4 }} />
           <Text style={styles.curAmount}>{profile.gems}</Text>
         </View>
       </View>
@@ -89,17 +92,17 @@ export const BattlePassScreen: React.FC<Props> = ({
         {/* Season Banner Header */}
         <View style={styles.seasonBanner}>
           <View style={styles.seasonTag}>
-            <Text style={styles.seasonTagText}>SEASON 1</Text>
+            <Text style={styles.seasonTagText}>Season 1</Text>
           </View>
           <Text style={styles.seasonTitle}>{BATTLE_PASS_SEASON.seasonName}</Text>
           <Text style={styles.seasonSubtitle}>
-            Climb the Spire & win PvP Duels to earn XP and claim 50+ exclusive rewards!
+            Clear floors and win PvP matches to earn XP across 50 seasonal tiers.
           </Text>
 
           {/* XP Progress Bar */}
           <View style={styles.xpCard}>
             <View style={styles.xpHeaderRow}>
-              <Text style={styles.tierBadge}>LEVEL {battlePassState.currentTier}</Text>
+              <Text style={styles.tierBadge}>Level {battlePassState.currentTier}</Text>
               <Text style={styles.xpText}>
                 {currentTierXp} / {BATTLE_PASS_SEASON.xpPerTier} XP
               </Text>
@@ -111,17 +114,19 @@ export const BattlePassScreen: React.FC<Props> = ({
 
           {/* Premium Status / CTA */}
           {battlePassState.isPremiumUnlocked ? (
-            <View style={styles.premiumActivePill}>
-              <Text style={styles.premiumActiveText}>👑 PREMIUM PASS ACTIVE</Text>
+            <View style={[styles.premiumActivePill, { flexDirection: 'row', alignItems: 'center', gap: 6 }]}>
+              <GlyphIcon name="crown" size={13} color="#D4A359" />
+              <Text style={styles.premiumActiveText}>Premium Pass Active</Text>
             </View>
           ) : (
             <TouchableOpacity
               activeOpacity={0.85}
-              style={styles.unlockPremiumBtn}
+              style={[styles.unlockPremiumBtn, { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 }]}
               onPress={() => setShowUnlockModal(true)}
             >
+              <GlyphIcon name="crown" size={14} color="#FFFFFF" />
               <Text style={styles.unlockPremiumBtnText}>
-                👑 UNLOCK PREMIUM PASS ({BATTLE_PASS_SEASON.premiumPriceGems} 💎 / {BATTLE_PASS_SEASON.premiumPriceUsd})
+                Unlock Premium ({BATTLE_PASS_SEASON.premiumPriceGems} Gems · {BATTLE_PASS_SEASON.premiumPriceUsd})
               </Text>
             </TouchableOpacity>
           )}
@@ -190,14 +195,17 @@ export const BattlePassScreen: React.FC<Props> = ({
                   battlePassState.isPremiumUnlocked && styles.premiumTrackCardActive,
                 ]}
               >
-                <Text style={styles.trackLabelPremium}>👑 VIP</Text>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+                  <GlyphIcon name="crown" size={11} color="#D4A359" />
+                  <Text style={styles.trackLabelPremium}>VIP</Text>
+                </View>
                 <Text style={styles.rewardIcon}>{tier.premiumReward.icon}</Text>
                 <Text style={styles.rewardName} numberOfLines={1}>
                   {tier.premiumReward.label}
                 </Text>
                 {isPremClaimed ? (
                   <View style={styles.claimedPill}>
-                    <Text style={styles.claimedText}>✓ CLAIMED</Text>
+                    <Text style={styles.claimedText}>CLAIMED</Text>
                   </View>
                 ) : (
                   <TouchableOpacity
@@ -213,10 +221,10 @@ export const BattlePassScreen: React.FC<Props> = ({
                   >
                     <Text style={styles.claimBtnText}>
                       {!battlePassState.isPremiumUnlocked
-                        ? 'LOCKED 👑'
+                        ? 'VIP Locked'
                         : isUnlocked
-                        ? 'CLAIM'
-                        : 'LOCKED'}
+                        ? 'Claim'
+                        : 'Locked'}
                     </Text>
                   </TouchableOpacity>
                 )}
@@ -230,9 +238,12 @@ export const BattlePassScreen: React.FC<Props> = ({
       <Modal visible={showUnlockModal} transparent animationType="fade">
         <View style={styles.modalOverlay}>
           <View style={styles.modalCard}>
-            <Text style={styles.modalTitle}>👑 UNLOCK PREMIUM PASS</Text>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 7, marginBottom: 4 }}>
+              <GlyphIcon name="crown" size={18} color="#D4A359" />
+              <Text style={styles.modalTitle}>Unlock Premium Pass</Text>
+            </View>
             <Text style={styles.modalDesc}>
-              Unlock all 10 Premium VIP tiers, legendary skins, rare relics, and 1,000+ bonus gems!
+              Unlock all Premium VIP tiers, exclusive skins, relics, and bonus gems.
             </Text>
 
             {/* Standard Pass */}
@@ -243,7 +254,7 @@ export const BattlePassScreen: React.FC<Props> = ({
               <View style={styles.modalOptionHeader}>
                 <Text style={styles.modalOptionTitle}>Standard Pass</Text>
                 <Text style={styles.modalPrice}>
-                  {BATTLE_PASS_SEASON.premiumPriceGems} 💎 / {BATTLE_PASS_SEASON.premiumPriceUsd}
+                  {BATTLE_PASS_SEASON.premiumPriceGems} Gems · {BATTLE_PASS_SEASON.premiumPriceUsd}
                 </Text>
               </View>
               <Text style={styles.modalOptionSub}>
@@ -257,16 +268,16 @@ export const BattlePassScreen: React.FC<Props> = ({
               onPress={() => handleUnlockPremium(true)}
             >
               <View style={styles.bundleTag}>
-                <Text style={styles.bundleTagText}>BEST VALUE - 10 TIERS INSTANT</Text>
+                <Text style={styles.bundleTagText}>+10 Tiers Instant</Text>
               </View>
               <View style={styles.modalOptionHeader}>
                 <Text style={styles.modalOptionTitle}>Ascendant Bundle</Text>
                 <Text style={styles.modalPrice}>
-                  {BATTLE_PASS_SEASON.bundlePriceGems} 💎 / {BATTLE_PASS_SEASON.bundlePriceUsd}
+                  {BATTLE_PASS_SEASON.bundlePriceGems} Gems · {BATTLE_PASS_SEASON.bundlePriceUsd}
                 </Text>
               </View>
               <Text style={styles.modalOptionSub}>
-                Includes Standard Pass + 10 Instant Tiers + Mythic Avatar Border!
+                Includes Standard Pass + 10 instant tiers and Mythic Avatar Border.
               </Text>
             </TouchableOpacity>
 
@@ -274,7 +285,7 @@ export const BattlePassScreen: React.FC<Props> = ({
               style={styles.closeModalBtn}
               onPress={() => setShowUnlockModal(false)}
             >
-              <Text style={styles.closeModalText}>CLOSE</Text>
+              <Text style={styles.closeModalText}>Close</Text>
             </TouchableOpacity>
           </View>
         </View>
@@ -286,47 +297,58 @@ export const BattlePassScreen: React.FC<Props> = ({
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#0A0F1D',
+    backgroundColor: '#090D16',
   },
   topBar: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: 16,
-    paddingVertical: 12,
+    paddingVertical: 10,
+    backgroundColor: '#0D1117',
     borderBottomWidth: 1,
-    borderBottomColor: '#1E293B',
+    borderBottomColor: '#21262D',
   },
   backBtn: {
-    padding: 6,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    minHeight: 36,
+    backgroundColor: '#161B22',
+    borderRadius: 6,
+    borderWidth: 1,
+    borderColor: '#30363D',
   },
   backText: {
-    color: '#94A3B8',
+    color: '#C9D1D9',
     fontSize: 12,
-    fontWeight: '800',
+    fontWeight: '600',
   },
   screenTitle: {
-    color: '#F8FAFC',
-    fontSize: 13,
-    fontWeight: '900',
-    letterSpacing: 0.5,
+    color: '#F0F6FC',
+    fontSize: 15,
+    fontWeight: '800',
   },
   currencyPill: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#1E293B',
-    borderRadius: 12,
-    paddingHorizontal: 8,
-    paddingVertical: 4,
+    backgroundColor: '#161B22',
+    borderWidth: 1,
+    borderColor: '#30363D',
+    borderRadius: 6,
+    paddingHorizontal: 9,
+    paddingVertical: 5,
   },
   curIcon: {
     fontSize: 11,
     marginRight: 4,
   },
   curAmount: {
-    color: '#FFF',
-    fontSize: 11,
-    fontWeight: '800',
+    color: '#F0F6FC',
+    fontSize: 11.5,
+    fontWeight: '700',
   },
   scrollContent: {
     padding: 16,
@@ -334,24 +356,28 @@ const styles = StyleSheet.create({
     gap: 16,
   },
   seasonBanner: {
-    backgroundColor: '#1E1B4B',
-    borderRadius: 16,
+    backgroundColor: '#161B22',
+    borderRadius: 10,
     padding: 18,
-    borderWidth: 1.5,
-    borderColor: '#6366F1',
+    borderWidth: 1,
+    borderColor: '#30363D',
+    borderTopWidth: 2,
+    borderTopColor: '#D4A359',
     alignItems: 'center',
   },
   seasonTag: {
-    backgroundColor: '#6366F1',
-    borderRadius: 6,
+    backgroundColor: '#0D1117',
+    borderWidth: 1,
+    borderColor: '#30363D',
+    borderRadius: 5,
     paddingHorizontal: 8,
     paddingVertical: 2,
     marginBottom: 8,
   },
   seasonTagText: {
-    color: '#FFF',
-    fontSize: 10,
-    fontWeight: '900',
+    color: '#D4A359',
+    fontSize: 10.5,
+    fontWeight: '700',
   },
   seasonTitle: {
     color: '#F8FAFC',

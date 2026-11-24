@@ -6,7 +6,7 @@ import { CampaignMapView } from '../components/CampaignMapView';
 import { CampaignStageModal } from '../components/CampaignStageModal';
 import { CampaignShopModal } from '../components/CampaignShopModal';
 import { GameThemeId } from '../types';
-import { CAMPAIGN_WORLDS } from '../campaign/campaignData';
+import { GlyphIcon } from '../../components/GlyphIcon';
 
 interface CampaignWorldMapScreenProps {
   onStartStageBattle: (stage: CampaignStage, worldId: GameThemeId) => void;
@@ -40,33 +40,35 @@ export const CampaignWorldMapScreen: React.FC<CampaignWorldMapScreenProps> = ({
       {/* Top Header */}
       <View style={styles.topHeader}>
         <TouchableOpacity style={styles.backBtn} onPress={onBack}>
-          <Text style={styles.backBtnText}>‹ Arena Hub</Text>
+          <GlyphIcon name="back" size={14} color="#8B949E" />
+          <Text style={styles.backBtnText}>Ten Kingdoms</Text>
         </TouchableOpacity>
 
         <View style={styles.headerTitleBox}>
-          <Text style={styles.headerTitle}>10 WORLDS CAMPAIGN</Text>
-          <Text style={styles.headerSubtitle}>SUPER MARIO CHESS ODYSSEY</Text>
+          <Text style={styles.headerTitle}>Story Campaign</Text>
+          <Text style={styles.headerSubtitle}>10 Worlds</Text>
         </View>
 
         <TouchableOpacity style={styles.shopBtn} onPress={() => setShowShop(true)}>
-          <Text style={styles.shopBtnText}>🛒 Shop</Text>
+          <GlyphIcon name="shop" size={13} color="#58A6FF" />
+          <Text style={styles.shopBtnText}>Shop</Text>
         </TouchableOpacity>
       </View>
 
       {/* Resource Strip */}
       <View style={styles.resourceStrip}>
         <View style={styles.resourcePill}>
-          <Text style={styles.resourceIcon}>⭐</Text>
+          <GlyphIcon name="star" size={13} color="#D4A359" />
           <Text style={styles.resourceText}>{totalStars} / 120 Stars</Text>
         </View>
 
         <View style={styles.resourcePill}>
-          <Text style={styles.resourceIcon}>🪙</Text>
+          <GlyphIcon name="gold" size={13} color="#D4A359" />
           <Text style={styles.resourceText}>{progress.coins} Gold</Text>
         </View>
 
         <View style={styles.resourcePill}>
-          <Text style={styles.resourceIcon}>🌀</Text>
+          <GlyphIcon name="refresh" size={13} color="#58A6FF" />
           <Text style={styles.resourceText}>
             {(progress.inventory.undo_one || 0) + (progress.inventory.revert_ten || 0)} Rewinds
           </Text>
@@ -86,17 +88,20 @@ export const CampaignWorldMapScreen: React.FC<CampaignWorldMapScreenProps> = ({
           }}
         />
 
-        {/* Mario World Campaign Guide Box */}
+        {/* Campaign Guide Box */}
         <View style={styles.guideBox}>
-          <Text style={styles.guideTitle}>🏰 OVERWORLD CAMPAIGN RULES</Text>
+          <View style={styles.guideTitleRow}>
+            <GlyphIcon name="crown" size={13} color="#D4A359" />
+            <Text style={styles.guideTitle}>Campaign Rules</Text>
+          </View>
           <Text style={styles.guideText}>
-            • <Text style={styles.bold}>Advance through 10 Kingdoms:</Text> Defeat each world's Fortress Boss to unlock the path to the next realm!
+            • <Text style={styles.bold}>Advance across 10 realms:</Text> Defeat each world's fortress boss to unlock the next realm.
           </Text>
           <Text style={styles.guideText}>
-            • <Text style={styles.bold}>Collect Tactical Powerups:</Text> Earn Hourglasses (Undo 1 move) and Chronos Scrolls (Revert 10 moves!) by clearing stages.
+            • <Text style={styles.bold}>Use tactical items:</Text> Collect Hourglasses to undo 1 move or Chronos Scrolls to revert 10 half-moves.
           </Text>
           <Text style={styles.guideText}>
-            • <Text style={styles.bold}>Master 3-Star Objectives:</Text> Win without using items or within move limits to amass gold and star crowns.
+            • <Text style={styles.bold}>Earn 3 stars:</Text> Complete bonus win and item-free objectives for extra gold and stars.
           </Text>
         </View>
       </ScrollView>
@@ -135,96 +140,111 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingTop: 12,
     paddingBottom: 10,
-    backgroundColor: '#0F172A',
+    backgroundColor: '#0D1117',
     borderBottomWidth: 1,
-    borderBottomColor: '#1E293B',
+    borderBottomColor: '#21262D',
   },
   backBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
     paddingVertical: 6,
-    paddingHorizontal: 8,
+    paddingHorizontal: 10,
+    minHeight: 36,
+    backgroundColor: '#161B22',
+    borderRadius: 6,
+    borderWidth: 1,
+    borderColor: '#30363D',
   },
   backBtnText: {
-    color: '#94A3B8',
-    fontSize: 13,
-    fontWeight: '700',
+    color: '#C9D1D9',
+    fontSize: 12,
+    fontWeight: '600',
   },
   headerTitleBox: {
     alignItems: 'center',
   },
   headerTitle: {
-    color: '#F8FAFC',
-    fontSize: 15,
-    fontWeight: '900',
-    letterSpacing: 1.2,
+    color: '#F0F6FC',
+    fontSize: 15.5,
+    fontWeight: '800',
+    letterSpacing: 0.3,
   },
   headerSubtitle: {
-    color: '#F59E0B',
-    fontSize: 9,
-    fontWeight: '800',
-    letterSpacing: 0.8,
+    color: '#D4A359',
+    fontSize: 10.5,
+    fontWeight: '600',
   },
   shopBtn: {
-    backgroundColor: '#1E293B',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    backgroundColor: '#161B22',
     paddingHorizontal: 10,
     paddingVertical: 6,
-    borderRadius: 8,
+    minHeight: 36,
+    borderRadius: 6,
     borderWidth: 1,
-    borderColor: '#38BDF8',
+    borderColor: '#30363D',
   },
   shopBtnText: {
-    color: '#38BDF8',
+    color: '#58A6FF',
     fontSize: 12,
-    fontWeight: '800',
+    fontWeight: '700',
   },
   resourceStrip: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    backgroundColor: '#1E293B',
+    backgroundColor: '#0D1117',
     paddingHorizontal: 16,
     paddingVertical: 8,
     borderBottomWidth: 1,
-    borderBottomColor: '#334155',
+    borderBottomColor: '#21262D',
   },
   resourcePill: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
+    gap: 5,
   },
   resourceIcon: {
     fontSize: 14,
   },
   resourceText: {
-    color: '#E2E8F0',
-    fontSize: 11,
-    fontWeight: '800',
+    color: '#C9D1D9',
+    fontSize: 11.5,
+    fontWeight: '700',
   },
   scrollContent: {
     paddingBottom: 24,
   },
   guideBox: {
-    backgroundColor: '#0F172A',
-    borderRadius: 12,
+    backgroundColor: '#161B22',
+    borderRadius: 10,
     padding: 14,
     marginHorizontal: 12,
     marginTop: 8,
     borderWidth: 1,
-    borderColor: '#1E293B',
+    borderColor: '#30363D',
   },
-  guideTitle: {
-    color: '#F59E0B',
-    fontSize: 11,
-    fontWeight: '900',
-    letterSpacing: 0.8,
+  guideTitleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
     marginBottom: 8,
   },
+  guideTitle: {
+    color: '#D4A359',
+    fontSize: 12,
+    fontWeight: '700',
+  },
   guideText: {
-    color: '#94A3B8',
-    fontSize: 11,
-    lineHeight: 16,
+    color: '#8B949E',
+    fontSize: 11.5,
+    lineHeight: 16.5,
     marginBottom: 6,
   },
   bold: {
-    color: '#F1F5F9',
+    color: '#F0F6FC',
     fontWeight: '700',
   },
 });

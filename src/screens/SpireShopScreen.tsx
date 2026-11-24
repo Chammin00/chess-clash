@@ -1,9 +1,11 @@
 import React, { useState } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, ScrollView, Alert } from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity, ScrollView } from 'react-native';
 import { SpireHero, SpireCard, SpireRelic, SpirePotion } from '../types/spire';
 import { SPIRE_CARD_CATALOG } from '../data/spireCards';
 import { ALL_SPIRE_RELICS, ALL_SPIRE_POTIONS } from '../data/spireRelics';
 import { SpireCardView } from '../components/SpireCardView';
+import { AppFeedback } from '../components/AppFeedbackProvider';
+import { GlyphIcon } from '../components/GlyphIcon';
 
 interface Props {
   hero: SpireHero;
@@ -48,29 +50,32 @@ export const SpireShopScreen: React.FC<Props> = ({
 
   const handlePurchaseCard = (item: { card: SpireCard; cost: number }) => {
     if (hero.gold < item.cost) {
-      Alert.alert('Credits Insufficient', `Requires ${item.cost} Credits.`);
+      AppFeedback.notify('Credits Insufficient', `Requires ${item.cost} Credits.`, 'warning');
       return;
     }
     setBoughtCardIds(prev => [...prev, item.card.id]);
     onBuyCard(item.card, item.cost);
+    AppFeedback.notify('Subroutine Acquired', `Added ${item.card.name} to your deck.`, 'success');
   };
 
   const handlePurchaseRelic = () => {
     if (hero.gold < shopRelic.cost) {
-      Alert.alert('Credits Insufficient', `Requires ${shopRelic.cost} Credits.`);
+      AppFeedback.notify('Credits Insufficient', `Requires ${shopRelic.cost} Credits.`, 'warning');
       return;
     }
     setBoughtRelic(true);
     onBuyRelic(shopRelic.relic, shopRelic.cost);
+    AppFeedback.notify('Artifact Equipped', `${shopRelic.relic.name} is now active.`, 'success');
   };
 
   const handlePurchasePotion = () => {
     if (hero.gold < shopPotion.cost) {
-      Alert.alert('Credits Insufficient', `Requires ${shopPotion.cost} Credits.`);
+      AppFeedback.notify('Credits Insufficient', `Requires ${shopPotion.cost} Credits.`, 'warning');
       return;
     }
     setBoughtPotion(true);
     onBuyPotion(shopPotion.potion, shopPotion.cost);
+    AppFeedback.notify('Stimulant Acquired', `${shopPotion.potion.name} stored in belt.`, 'success');
   };
 
   return (
@@ -78,13 +83,13 @@ export const SpireShopScreen: React.FC<Props> = ({
       {/* Header */}
       <View style={styles.header}>
         <View style={styles.avatarBox}>
-          <Text style={styles.avatar}>🛸</Text>
+          <GlyphIcon name="shop" size={28} color="#00F0FF" />
         </View>
         <View style={styles.headerText}>
           <Text style={styles.shopTitle}>THE BLACK MARKET SYNDICATE</Text>
           <Text style={styles.quote}>"Keep your sensors peeled. Everything is off-the-books..."</Text>
           <View style={styles.goldPill}>
-            <Text style={styles.goldIcon}>🪙</Text>
+            <GlyphIcon name="gold" size={12} color="#F59E0B" style={styles.goldIcon} />
             <Text style={styles.goldAmount}>{hero.gold} Credits</Text>
           </View>
         </View>
@@ -257,7 +262,6 @@ const styles = StyleSheet.create({
     borderColor: '#F59E0B',
   },
   goldIcon: {
-    fontSize: 11,
     marginRight: 4,
   },
   goldAmount: {

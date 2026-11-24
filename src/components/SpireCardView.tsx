@@ -1,5 +1,7 @@
 import React, { useRef, useEffect } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, Animated } from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity, Animated, Platform } from 'react-native';
+
+const USE_NATIVE_DRIVER = Platform.OS !== 'web';
 import { SpireCard, SpireHero, SpireEnemy } from '../types/spire';
 import { SpireCombatEngine } from '../services/spireCombatEngine';
 import { SpireCardVectorArt } from './SpireVectorArt';
@@ -38,13 +40,13 @@ export const SpireCardView: React.FC<Props> = ({
       toValue: selected ? -16 : 0,
       friction: 6,
       tension: 60,
-      useNativeDriver: true,
+      useNativeDriver: USE_NATIVE_DRIVER,
     }).start();
 
     Animated.spring(scaleAnim, {
       toValue: selected ? 1.06 : 1,
       friction: 6,
-      useNativeDriver: true,
+      useNativeDriver: USE_NATIVE_DRIVER,
     }).start();
   }, [selected]);
 

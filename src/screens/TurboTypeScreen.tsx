@@ -20,8 +20,10 @@ import Svg, {
   Line,
   Ellipse,
   Text as SvgText,
+  TSpan,
 } from 'react-native-svg';
 import { TURBO_STAGES, KEYBOARD_ROWS, TurboStage } from '../data/turboTypeWords';
+import { GlyphIcon } from '../components/GlyphIcon';
 
 interface Props {
   onBack: () => void;
@@ -338,7 +340,9 @@ export const TurboTypeScreen: React.FC<Props> = ({ onBack, onRunComplete }) => {
         }
         const st = getStage(s.stageIndex);
         const obsY =
-          computeTerrainY(s.worldX + active.screenX, canvasSize.height, st, s.seed) - 42;
+          computeTerrainY(s.worldX + active.screenX, canvasSize.height, st, s.seed) +
+          LANE_OFFSETS[active.lane] -
+          20;
         spawnSparks(active.screenX, obsY, '#FFD000', 5);
 
         if (active.typed >= active.word.length) {
@@ -403,7 +407,7 @@ export const TurboTypeScreen: React.FC<Props> = ({ onBack, onRunComplete }) => {
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [phase, handleLetterPress, startGame]);
+  }, [phase, handleLetterPress, startGame, shiftLane]);
 
   const onCanvasLayout = (e: LayoutChangeEvent) => {
     const { width, height } = e.nativeEvent.layout;
@@ -457,9 +461,13 @@ export const TurboTypeScreen: React.FC<Props> = ({ onBack, onRunComplete }) => {
       {/* Top Bar */}
       <View style={styles.topBar}>
         <TouchableOpacity style={styles.backBtn} onPress={onBack}>
-          <Text style={styles.backBtnText}>← LOBBY</Text>
+          <GlyphIcon name="back" size={14} color="#8B949E" />
+          <Text style={styles.backBtnText}>Lobby</Text>
         </TouchableOpacity>
-        <Text style={styles.title}>🏎️ TURBO TYPE RALLY</Text>
+        <View style={styles.titleRow}>
+          <GlyphIcon name="turbo" size={17} color="#3FB950" />
+          <Text style={styles.title}>TurboType</Text>
+        </View>
         <View style={styles.hudRow}>
           <View style={styles.stagePill}>
             <Text style={styles.stagePillText}>
@@ -478,11 +486,15 @@ export const TurboTypeScreen: React.FC<Props> = ({ onBack, onRunComplete }) => {
           <View style={styles.statPill}>
             <Text style={styles.statPillText}>{speedMult.toFixed(1)}x</Text>
           </View>
-          <View style={styles.statPill}>
-            <Text style={styles.statPillText}>
-              {'❤️'.repeat(Math.max(0, hearts))}
-              {'🖤'.repeat(Math.max(0, s.maxHearts - hearts))}
-            </Text>
+          <View style={[styles.statPill, styles.heartsPill]}>
+            {Array.from({ length: s.maxHearts }).map((_, idx) => (
+              <GlyphIcon
+                key={idx}
+                name="heart"
+                size={13}
+                color={idx < hearts ? '#C83E4D' : '#475569'}
+              />
+            ))}
           </View>
         </View>
       </View>
@@ -544,6 +556,8 @@ export const TurboTypeScreen: React.FC<Props> = ({ onBack, onRunComplete }) => {
               20;
             const isTarget = activeObs?.id === obs.id;
             const boxW = Math.max(78, obs.word.length * 18 + 24);
+            const typedPart = obs.word.slice(0, obs.typed).toUpperCase();
+            const restPart = obs.word.slice(obs.typed).toUpperCase();
             return (
               <G key={obs.id} transform={`translate(${obs.screenX}, ${oy})`}>
                 <Rect x={-3} y={20} width={6} height={18} fill="#94A3B8" />
@@ -563,9 +577,9 @@ export const TurboTypeScreen: React.FC<Props> = ({ onBack, onRunComplete }) => {
                   textAnchor="middle"
                   fontSize={19}
                   fontWeight="bold"
-                  fill={isTarget ? '#FFD000' : '#F8FAFC'}
                 >
-                  {obs.word.toUpperCase()}
+                  {typedPart.length > 0 && <TSpan fill="#4ADE80">{typedPart}</TSpan>}
+                  <TSpan fill={isTarget ? '#FFD000' : '#F8FAFC'}>{restPart}</TSpan>
                 </SvgText>
               </G>
             );
@@ -623,10 +637,12 @@ export const TurboTypeScreen: React.FC<Props> = ({ onBack, onRunComplete }) => {
         {phase === 'playing' && (
           <View style={styles.laneControls}>
             <TouchableOpacity style={styles.laneBtn} onPress={() => shiftLane(-1)}>
-              <Text style={styles.laneBtnText}>▲ Lane Up</Text>
+              <GlyphIcon name="chevronUp" size={14} color="#FFD000" />
+              <Text style={styles.laneBtnText}>Lane Up</Text>
             </TouchableOpacity>
             <TouchableOpacity style={styles.laneBtn} onPress={() => shiftLane(1)}>
-              <Text style={styles.laneBtnText}>▼ Lane Down</Text>
+              <GlyphIcon name="chevronDown" size={14} color="#FFD000" />
+              <Text style={styles.laneBtnText}>Lane Down</Text>
             </TouchableOpacity>
           </View>
         )}
@@ -635,29 +651,40 @@ export const TurboTypeScreen: React.FC<Props> = ({ onBack, onRunComplete }) => {
         {phase === 'start' && (
           <View style={styles.overlay}>
             <View style={styles.modalCard}>
-              <Text style={styles.modalTitle}>🏎️ Turbo Type Rally</Text>
+              <View style={styles.modalTitleRow}>
+                <GlyphIcon name="turbo" size={22} color="#3FB950" />
+                <Text style={styles.modalTitle}>TurboType</Text>
+              </View>
               <Text style={styles.modalDesc}>
-                Drive over changing hills and type incoming words before they crash into your car!
-                Every stage gets faster!
+                Type incoming road signs before they reach your car. Use Arrow keys or lane buttons to switch lanes.
               </Text>
               <View style={styles.modeRow}>
                 <TouchableOpacity
                   style={[styles.modeBtn, mode === 'kid' && styles.modeBtnActive]}
                   onPress={() => setMode('kid')}
                 >
-                  <Text style={styles.modeBtnTitle}>❤️ Kid Rally (3 Hearts)</Text>
-                  <Text style={styles.modeBtnSub}>Great for learning</Text>
+                  <View style={styles.modeTitleRow}>
+                    <GlyphIcon name="heart" size={13} color="#C83E4D" />
+                    <Text style={styles.modeBtnTitle}>Standard</Text>
+                  </View>
+                  <Text style={styles.modeBtnSub}>3 hearts · Rising speed</Text>
                 </TouchableOpacity>
                 <TouchableOpacity
                   style={[styles.modeBtn, mode === 'flappy' && styles.modeBtnActive]}
                   onPress={() => setMode('flappy')}
                 >
-                  <Text style={styles.modeBtnTitle}>⚡ Flappy Pro (1 Hit)</Text>
-                  <Text style={styles.modeBtnSub}>Endless hardcore</Text>
+                  <View style={styles.modeTitleRow}>
+                    <GlyphIcon name="bolt" size={13} color="#D4A359" />
+                    <Text style={styles.modeBtnTitle}>Sudden Death</Text>
+                  </View>
+                  <Text style={styles.modeBtnSub}>1 hit · Endless run</Text>
                 </TouchableOpacity>
               </View>
               <TouchableOpacity style={styles.startBtn} onPress={startGame}>
-                <Text style={styles.startBtnText}>🚀 START DRIVING!</Text>
+                <View style={styles.startBtnRow}>
+                  <GlyphIcon name="play" size={15} color="#FFFFFF" />
+                  <Text style={styles.startBtnText}>Start Run</Text>
+                </View>
               </TouchableOpacity>
             </View>
           </View>
@@ -667,26 +694,32 @@ export const TurboTypeScreen: React.FC<Props> = ({ onBack, onRunComplete }) => {
         {phase === 'gameover' && (
           <View style={styles.overlay}>
             <View style={styles.modalCard}>
-              <Text style={styles.modalTitle}>🏁 Race Complete!</Text>
+              <View style={styles.modalTitleRow}>
+                <GlyphIcon name="flag" size={20} color="#D4A359" />
+                <Text style={styles.modalTitle}>Run Complete</Text>
+              </View>
               <Text style={styles.modalDesc}>
-                You typed {score} words and reached Stage {s.stageIndex + 1} ({st.name})!
+                Typed {score} words and reached Stage {s.stageIndex + 1} ({st.name}).
               </Text>
               <View style={styles.statsRow}>
                 <View style={styles.statBox}>
                   <Text style={styles.statBoxVal}>{score}</Text>
-                  <Text style={styles.statBoxLbl}>WORDS</Text>
+                  <Text style={styles.statBoxLbl}>Words</Text>
                 </View>
                 <View style={styles.statBox}>
                   <Text style={styles.statBoxVal}>{bestScore}</Text>
-                  <Text style={styles.statBoxLbl}>BEST</Text>
+                  <Text style={styles.statBoxLbl}>Best</Text>
                 </View>
                 <View style={styles.statBox}>
                   <Text style={styles.statBoxVal}>+{score * 5}</Text>
-                  <Text style={styles.statBoxLbl}>GOLD</Text>
+                  <Text style={styles.statBoxLbl}>Gold</Text>
                 </View>
               </View>
               <TouchableOpacity style={styles.startBtn} onPress={startGame}>
-                <Text style={styles.startBtnText}>🔄 DRIVE AGAIN!</Text>
+                <View style={styles.startBtnRow}>
+                  <GlyphIcon name="refresh" size={15} color="#FFFFFF" />
+                  <Text style={styles.startBtnText}>Play Again</Text>
+                </View>
               </TouchableOpacity>
             </View>
           </View>
@@ -721,7 +754,8 @@ export const TurboTypeScreen: React.FC<Props> = ({ onBack, onRunComplete }) => {
         </View>
         {combo >= 2 && (
           <View style={styles.comboPill}>
-            <Text style={styles.comboText}>🔥 {combo}x</Text>
+            <GlyphIcon name="flame" size={12} color="#0F172A" />
+            <Text style={styles.comboText}>{combo}x</Text>
           </View>
         )}
       </View>
@@ -755,70 +789,84 @@ export const TurboTypeScreen: React.FC<Props> = ({ onBack, onRunComplete }) => {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#0B1120',
+    backgroundColor: '#090D16',
   },
   topBar: {
-    backgroundColor: '#1E3FA2',
-    paddingHorizontal: 14,
-    paddingVertical: 10,
+    backgroundColor: '#0D1117',
+    paddingHorizontal: 12,
+    paddingVertical: 9,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     flexWrap: 'wrap',
     gap: 8,
-    borderBottomWidth: 3,
-    borderBottomColor: '#152E8A',
+    borderBottomWidth: 1,
+    borderBottomColor: '#21262D',
   },
   backBtn: {
-    backgroundColor: 'rgba(255,255,255,0.18)',
-    borderRadius: 20,
-    paddingHorizontal: 12,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    backgroundColor: '#161B22',
+    borderRadius: 6,
+    paddingHorizontal: 10,
     paddingVertical: 6,
-    borderWidth: 1.5,
-    borderColor: 'rgba(255,255,255,0.4)',
+    minHeight: 36,
+    borderWidth: 1,
+    borderColor: '#30363D',
   },
   backBtnText: {
-    color: '#FFFFFF',
-    fontWeight: '800',
+    color: '#C9D1D9',
+    fontWeight: '600',
     fontSize: 12,
   },
+  titleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
   title: {
-    color: '#FFD000',
-    fontWeight: '900',
-    fontSize: 16,
-    letterSpacing: 0.5,
+    color: '#F0F6FC',
+    fontWeight: '800',
+    fontSize: 15,
+  },
+  heartsPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
   },
   hudRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
     flexWrap: 'wrap',
+    maxWidth: '100%',
   },
   stagePill: {
-    backgroundColor: '#F47920',
-    borderRadius: 16,
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderWidth: 1.5,
-    borderColor: '#FFE082',
-  },
-  stagePillText: {
-    color: '#FFFFFF',
-    fontWeight: '900',
-    fontSize: 12,
-  },
-  statPill: {
-    backgroundColor: 'rgba(15,23,42,0.75)',
-    borderRadius: 16,
-    paddingHorizontal: 10,
+    backgroundColor: '#161B22',
+    borderRadius: 6,
+    paddingHorizontal: 8,
     paddingVertical: 4,
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.2)',
+    borderColor: '#3FB95066',
+  },
+  stagePillText: {
+    color: '#3FB950',
+    fontWeight: '700',
+    fontSize: 11,
+  },
+  statPill: {
+    backgroundColor: '#161B22',
+    borderRadius: 6,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderWidth: 1,
+    borderColor: '#30363D',
   },
   statPillText: {
-    color: '#F8FAFC',
-    fontWeight: '800',
-    fontSize: 12,
+    color: '#C9D1D9',
+    fontWeight: '700',
+    fontSize: 11,
   },
   canvasWrap: {
     flex: 1,
@@ -849,12 +897,16 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   laneBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
     backgroundColor: 'rgba(15,23,42,0.85)',
     borderWidth: 2,
     borderColor: '#FFD000',
     borderRadius: 16,
     paddingHorizontal: 12,
-    paddingVertical: 7,
+    paddingVertical: 9,
+    minHeight: 38,
   },
   laneBtnText: {
     color: '#FFFFFF',
@@ -862,35 +914,50 @@ const styles = StyleSheet.create({
     fontSize: 12,
   },
   overlay: {
-    ...StyleSheet.absoluteFillObject,
+    ...StyleSheet.absoluteFill,
     backgroundColor: 'rgba(15,23,42,0.8)',
     alignItems: 'center',
     justifyContent: 'center',
     padding: 16,
   },
   modalCard: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: 24,
-    borderWidth: 4,
-    borderColor: '#1E3FA2',
-    padding: 22,
-    maxWidth: 430,
+    backgroundColor: '#0D1117',
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: '#30363D',
+    padding: 20,
+    maxWidth: 420,
     width: '100%',
     alignItems: 'center',
   },
-  modalTitle: {
-    fontSize: 24,
-    fontWeight: '900',
-    color: '#1E3FA2',
+  modalTitleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
     marginBottom: 8,
   },
+  modalTitle: {
+    fontSize: 20,
+    fontWeight: '800',
+    color: '#F0F6FC',
+  },
+  modeTitleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+  },
+  startBtnRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
   modalDesc: {
-    fontSize: 14,
-    fontWeight: '700',
-    color: '#475569',
+    fontSize: 12.5,
+    fontWeight: '500',
+    color: '#8B949E',
     textAlign: 'center',
     marginBottom: 16,
-    lineHeight: 20,
+    lineHeight: 18,
   },
   modeRow: {
     flexDirection: 'row',
@@ -901,40 +968,40 @@ const styles = StyleSheet.create({
   modeBtn: {
     flex: 1,
     padding: 10,
-    borderRadius: 14,
-    borderWidth: 2.5,
-    borderColor: '#CBD5E1',
-    backgroundColor: '#F8FAFC',
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: '#30363D',
+    backgroundColor: '#161B22',
     alignItems: 'center',
   },
   modeBtnActive: {
-    borderColor: '#22C55E',
-    backgroundColor: '#F0FDF4',
+    borderColor: '#3FB950',
+    backgroundColor: 'rgba(63, 185, 80, 0.14)',
   },
   modeBtnTitle: {
     fontSize: 13,
-    fontWeight: '900',
-    color: '#0F172A',
+    fontWeight: '700',
+    color: '#F0F6FC',
   },
   modeBtnSub: {
     fontSize: 11,
-    fontWeight: '700',
-    color: '#64748B',
+    fontWeight: '600',
+    color: '#8B949E',
     marginTop: 2,
   },
   startBtn: {
     width: '100%',
-    backgroundColor: '#22C55E',
-    borderRadius: 30,
-    paddingVertical: 13,
+    backgroundColor: '#238636',
+    borderRadius: 8,
+    paddingVertical: 12,
     alignItems: 'center',
-    borderWidth: 3,
-    borderColor: '#15803D',
+    borderWidth: 1,
+    borderColor: '#3FB950',
   },
   startBtnText: {
-    color: '#052E16',
-    fontSize: 17,
-    fontWeight: '900',
+    color: '#FFFFFF',
+    fontSize: 14,
+    fontWeight: '800',
   },
   statsRow: {
     flexDirection: 'row',
@@ -944,22 +1011,22 @@ const styles = StyleSheet.create({
   },
   statBox: {
     flex: 1,
-    backgroundColor: '#F1F5F9',
-    borderRadius: 14,
+    backgroundColor: '#161B22',
+    borderRadius: 8,
     paddingVertical: 10,
     alignItems: 'center',
-    borderWidth: 1.5,
-    borderColor: '#CBD5E1',
+    borderWidth: 1,
+    borderColor: '#30363D',
   },
   statBoxVal: {
-    fontSize: 20,
-    fontWeight: '900',
-    color: '#1E3FA2',
+    fontSize: 18,
+    fontWeight: '800',
+    color: '#F0F6FC',
   },
   statBoxLbl: {
-    fontSize: 10,
-    fontWeight: '800',
-    color: '#64748B',
+    fontSize: 10.5,
+    fontWeight: '600',
+    color: '#8B949E',
   },
   targetBar: {
     backgroundColor: '#111827',
@@ -1015,6 +1082,9 @@ const styles = StyleSheet.create({
     fontWeight: '800',
   },
   comboPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
     backgroundColor: '#F59E0B',
     borderRadius: 14,
     paddingHorizontal: 10,

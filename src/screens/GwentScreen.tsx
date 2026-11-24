@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   StyleSheet,
   SafeAreaView,
@@ -6,8 +6,7 @@ import {
   Text,
   TouchableOpacity,
   ScrollView,
-  Alert,
-  Platform,
+  useWindowDimensions,
 } from 'react-native';
 import {
   GwentCard,
@@ -19,6 +18,7 @@ import { GwentCardView } from '../components/GwentCardView';
 import { GwentCardInspectModal } from '../components/GwentCardInspectModal';
 import { GwentGraveyardModal } from '../components/GwentGraveyardModal';
 import { GameStudioEngine } from '../services/gameStudioEngine';
+import { GlyphIcon, GlyphName } from '../components/GlyphIcon';
 
 interface Props {
   playerName?: string;
@@ -31,34 +31,52 @@ export const GwentScreen: React.FC<Props> = ({
   onExit,
   onMatchComplete,
 }) => {
+  const { width } = useWindowDimensions();
+  const isCompactViewport = width < 720;
+
   const [gameState, setGameState] = useState<GwentGameState>(() =>
     GwentEngine.initMatch(playerName)
   );
+  const rewardGrantedRef = useRef(false);
 
   const [selectedCardId, setSelectedCardId] = useState<string | null>(null);
   const [inspectedCard, setInspectedCard] = useState<GwentCard | null>(null);
   const [showPlayerGraveyard, setShowPlayerGraveyard] = useState(false);
-  const [showOpponentGraveyard, setShowOpponentGraveyard] = useState(false);
   const [agilePromptCard, setAgilePromptCard] = useState<GwentCard | null>(null);
   const [hornPromptCard, setHornPromptCard] = useState<GwentCard | null>(null);
+
+  // Grant match rewards reliably whenever match ends
+  useEffect(() => {
+    if (gameState.status === 'game_over' && !rewardGrantedRef.current) {
+      rewardGrantedRef.current = true;
+      onMatchComplete?.(gameState.matchWinner === 'player');
+    }
+  }, [gameState.status, gameState.matchWinner, onMatchComplete]);
 
   // Trigger AI turn automatically when it's the opponent's active turn
   useEffect(() => {
     if (
       gameState.activeTurn === 'opponent' &&
       !gameState.opponent.passed &&
-      gameState.status === 'playing'
+      gameState.status === 'playing' &&
+      !gameState.medicPending
     ) {
       const timer = setTimeout(() => {
         setGameState((prev) => {
-          const next = GwentEngine.executeAiTurn({ ...prev });
+          const next = GwentEngine.executeAiTurn(prev);
           GameStudioEngine.playSfx('card_lift');
-          return { ...next };
+          return next;
         });
-      }, 1000);
+      }, 900);
       return () => clearTimeout(timer);
     }
-  }, [gameState.activeTurn, gameState.status, gameState.opponent.passed]);
+  }, [
+    gameState.activeTurn,
+    gameState.status,
+    gameState.opponent.passed,
+    gameState.combatLog.length,
+    gameState.medicPending,
+  ]);
 
   // Handle card selection & play
   const handleSelectHandCard = (card: GwentCard) => {
@@ -74,6 +92,8 @@ export const GwentScreen: React.FC<Props> = ({
     }
 
     setSelectedCardId(card.id);
+    setHornPromptCard(null);
+    setAgilePromptCard(null);
     GameStudioEngine.playSfx('button_click');
 
     // If card is agile, prompt for Melee or Ranged
@@ -94,9 +114,9 @@ export const GwentScreen: React.FC<Props> = ({
 
   const executePlayCard = (cardId: string, chosenRow?: GwentRow) => {
     setGameState((prev) => {
-      const next = GwentEngine.playCard({ ...prev }, cardId, 'player', chosenRow);
+      const next = GwentEngine.playCard(prev, cardId, 'player', chosenRow);
       GameStudioEngine.playSfx('power_surge');
-      return { ...next };
+      return next;
     });
     setSelectedCardId(null);
     setAgilePromptCard(null);
@@ -106,26 +126,25 @@ export const GwentScreen: React.FC<Props> = ({
   const handlePassRound = () => {
     if (gameState.player.passed || gameState.status !== 'playing') return;
     GameStudioEngine.playSfx('button_click');
-    setGameState((prev) => {
-      const next = GwentEngine.passTurn({ ...prev }, 'player');
-      return { ...next };
-    });
+    setHornPromptCard(null);
+    setAgilePromptCard(null);
+    setGameState((prev) => GwentEngine.passTurn(prev, 'player'));
     setSelectedCardId(null);
   };
 
   const handleNextRound = () => {
     GameStudioEngine.playSfx('power_surge');
-    setGameState((prev) => GwentEngine.startNextRound({ ...prev }));
+    setGameState((prev) => GwentEngine.startNextRound(prev));
   };
 
   const handleMulliganRedraw = (cardId: string) => {
     GameStudioEngine.playSfx('card_lift');
-    setGameState((prev) => GwentEngine.redrawMulligan({ ...prev }, cardId));
+    setGameState((prev) => GwentEngine.redrawMulligan(prev, cardId));
   };
 
   const handleFinishMulligan = () => {
     GameStudioEngine.playSfx('power_surge');
-    setGameState((prev) => GwentEngine.finishMulligan({ ...prev }));
+    setGameState((prev) => GwentEngine.finishMulligan(prev));
   };
 
   // Render Gems (2 Life crystals per player)
@@ -133,10 +152,10 @@ export const GwentScreen: React.FC<Props> = ({
     return (
       <View style={styles.gemRow}>
         <View style={[styles.gemCircle, lives >= 1 ? styles.gemActive : styles.gemShattered]}>
-          <Text style={styles.gemIcon}>{lives >= 1 ? '💎' : '⚪'}</Text>
+          <GlyphIcon name="gem" size={11} color={lives >= 1 ? '#F85149' : '#475569'} />
         </View>
         <View style={[styles.gemCircle, lives >= 2 ? styles.gemActive : styles.gemShattered]}>
-          <Text style={styles.gemIcon}>{lives >= 2 ? '💎' : '⚪'}</Text>
+          <GlyphIcon name="gem" size={11} color={lives >= 2 ? '#F85149' : '#475569'} />
         </View>
       </View>
     );
@@ -147,7 +166,7 @@ export const GwentScreen: React.FC<Props> = ({
     row: GwentRow,
     side: 'player' | 'opponent',
     rowLabel: string,
-    icon: string
+    iconName: GlyphName
   ) => {
     const actor = side === 'player' ? gameState.player : gameState.opponent;
     const boardRow = actor.rows[row];
@@ -171,13 +190,13 @@ export const GwentScreen: React.FC<Props> = ({
       >
         {/* Row Label & Score Badge */}
         <View style={styles.rowLeadSlot}>
-          <Text style={styles.rowIconSymbol}>{icon}</Text>
+          <GlyphIcon name={iconName} size={15} color="#D97706" />
           <View style={styles.rowScorePill}>
             <Text style={styles.rowScoreText}>{boardRow.rowScore}</Text>
           </View>
           {boardRow.hasHorn && (
             <View style={styles.rowHornBadge}>
-              <Text style={{ fontSize: 10 }}>📯</Text>
+              <GlyphIcon name="bolt" size={10} color="#F59E0B" />
             </View>
           )}
         </View>
@@ -220,13 +239,14 @@ export const GwentScreen: React.FC<Props> = ({
             onExit();
           }}
         >
-          <Text style={styles.exitBtnText}>◂ TAVERN LOBBY</Text>
+          <GlyphIcon name="back" size={14} color="#D4C8B8" />
+          <Text style={styles.exitBtnText}>Lobby</Text>
         </TouchableOpacity>
 
         <View style={styles.roundInfoBox}>
-          <Text style={styles.roundInfoTag}>THE WITCHER • GWENT DUEL</Text>
+          <Text style={styles.roundInfoTag}>Iron Gwent</Text>
           <Text style={styles.roundTitleText}>
-            ROUND {gameState.round} OF 3
+            Round {gameState.round} of 3
           </Text>
         </View>
 
@@ -235,126 +255,192 @@ export const GwentScreen: React.FC<Props> = ({
             style={styles.inspectDeckBtn}
             onPress={() => setShowPlayerGraveyard(true)}
           >
+            <GlyphIcon name="crypt" size={13} color="#D4C8B8" />
             <Text style={styles.inspectDeckBtnText}>
-              ⚰️ CRYPT ({gameState.player.graveyard.length})
+              CRYPT ({gameState.player.graveyard.length})
             </Text>
           </TouchableOpacity>
         </View>
       </View>
 
       {/* Main Tavern Board Layout */}
-      <View style={styles.boardLayout}>
-        {/* LEFT COLUMN: ACTIVE WEATHER, LORDS' METRICS, TURN INDICATOR & LOG */}
-        <View style={styles.leftSidebarCol}>
-          {/* OPPONENT PROFILE CARD */}
-          <View
-            style={[
-              styles.lordCard,
-              gameState.activeTurn === 'opponent' && styles.lordCardActive,
-            ]}
-          >
-            <View style={styles.lordHeader}>
-              <Text style={styles.lordFactionTag}>SHOGUNATE & YOKAI</Text>
-              {renderLifeGems(gameState.opponent.lives)}
-            </View>
-            <Text numberOfLines={1} style={styles.lordName}>
-              {gameState.opponent.name}
-            </Text>
-            <View style={styles.lordStatsRow}>
-              <Text style={styles.lordScoreText}>{gameState.opponent.totalScore}</Text>
-              <Text style={styles.lordCardsCount}>
-                🃏 {gameState.opponent.hand.length} Hand • 📚 {gameState.opponent.deck.length}
-              </Text>
-            </View>
-            {gameState.opponent.passed && (
-              <View style={styles.passedBadge}>
-                <Text style={styles.passedBadgeText}>PASSED ROUND</Text>
-              </View>
-            )}
-          </View>
-
-          {/* ACTIVE WEATHER BATTLEFIELD ZONE */}
-          <View style={styles.weatherZoneCard}>
-            <Text style={styles.weatherZoneHeader}>WEATHER FRONT</Text>
-            <View style={styles.weatherPillsRow}>
-              <View
-                style={[
-                  styles.weatherPill,
-                  gameState.weather.frost && styles.weatherPillFrost,
-                ]}
-              >
-                <Text style={styles.weatherPillText}>❄️ FROST</Text>
-              </View>
-              <View
-                style={[
-                  styles.weatherPill,
-                  gameState.weather.fog && styles.weatherPillFog,
-                ]}
-              >
-                <Text style={styles.weatherPillText}>🌫️ FOG</Text>
-              </View>
-              <View
-                style={[
-                  styles.weatherPill,
-                  gameState.weather.rain && styles.weatherPillRain,
-                ]}
-              >
-                <Text style={styles.weatherPillText}>🌧️ RAIN</Text>
-              </View>
-            </View>
-          </View>
-
-          {/* REAL-TIME COMBAT DISPATCH LOG */}
-          <View style={styles.combatLogCard}>
-            <Text style={styles.combatLogHeader}>CHRONICLE OF BATTLE</Text>
-            <ScrollView style={styles.logScrollView} showsVerticalScrollIndicator={false}>
-              {gameState.combatLog.slice(0, 8).map((log, idx) => (
-                <Text key={idx} style={styles.logLine}>
-                  • {log}
+      <View style={[styles.boardLayout, isCompactViewport && styles.boardLayoutCompact]}>
+        {/* COMPACT MOBILE TOP HUD OR DESKTOP SIDEBAR */}
+        {isCompactViewport ? (
+          <View style={styles.compactHudBar}>
+            <View style={[styles.compactLordCell, gameState.activeTurn === 'opponent' && styles.lordCardActive]}>
+              <View style={styles.compactLordTop}>
+                <Text style={styles.compactLordName} numberOfLines={1}>
+                  SHOGUNATE
                 </Text>
-              ))}
-            </ScrollView>
-          </View>
-
-          {/* PLAYER PROFILE CARD */}
-          <View
-            style={[
-              styles.lordCard,
-              gameState.activeTurn === 'player' && styles.lordCardActive,
-            ]}
-          >
-            <View style={styles.lordHeader}>
-              <Text style={[styles.lordFactionTag, { color: '#38BDF8' }]}>
-                HAYABUSA CLAN
-              </Text>
-              {renderLifeGems(gameState.player.lives)}
-            </View>
-            <Text numberOfLines={1} style={styles.lordName}>
-              {gameState.player.name}
-            </Text>
-            <View style={styles.lordStatsRow}>
-              <Text style={[styles.lordScoreText, { color: '#38BDF8' }]}>
-                {gameState.player.totalScore}
-              </Text>
-              <Text style={styles.lordCardsCount}>
-                🃏 {gameState.player.hand.length} Hand • 📚 {gameState.player.deck.length}
-              </Text>
-            </View>
-            {gameState.player.passed && (
-              <View style={styles.passedBadge}>
-                <Text style={styles.passedBadgeText}>PASSED ROUND</Text>
+                {renderLifeGems(gameState.opponent.lives)}
               </View>
-            )}
+              <View style={styles.compactLordBottom}>
+                <Text style={styles.compactScore}>{gameState.opponent.totalScore}</Text>
+                <Text style={styles.compactCardCount}>
+                  {gameState.opponent.hand.length}H / {gameState.opponent.deck.length}D
+                </Text>
+              </View>
+            </View>
+
+            <View style={styles.compactWeatherCol}>
+              <View style={[styles.compactWeatherChip, gameState.weather.frost && styles.weatherPillFrost]}>
+                <GlyphIcon name="snowflake" size={11} color="#FFF" />
+              </View>
+              <View style={[styles.compactWeatherChip, gameState.weather.fog && styles.weatherPillFog]}>
+                <GlyphIcon name="cloud" size={11} color="#FFF" />
+              </View>
+              <View style={[styles.compactWeatherChip, gameState.weather.rain && styles.weatherPillRain]}>
+                <GlyphIcon name="rain" size={11} color="#FFF" />
+              </View>
+            </View>
+
+            <View style={[styles.compactLordCell, gameState.activeTurn === 'player' && styles.lordCardActive]}>
+              <View style={styles.compactLordTop}>
+                <Text style={[styles.compactLordName, { color: '#38BDF8' }]} numberOfLines={1}>
+                  {gameState.player.name}
+                </Text>
+                {renderLifeGems(gameState.player.lives)}
+              </View>
+              <View style={styles.compactLordBottom}>
+                <Text style={[styles.compactScore, { color: '#38BDF8' }]}>
+                  {gameState.player.totalScore}
+                </Text>
+                <Text style={styles.compactCardCount}>
+                  {gameState.player.hand.length}H / {gameState.player.deck.length}D
+                </Text>
+              </View>
+            </View>
           </View>
-        </View>
+        ) : (
+          <View style={styles.leftSidebarCol}>
+            {/* OPPONENT PROFILE CARD */}
+            <View
+              style={[
+                styles.lordCard,
+                gameState.activeTurn === 'opponent' && styles.lordCardActive,
+              ]}
+            >
+              <View style={styles.lordHeader}>
+                <Text style={styles.lordFactionTag}>SHOGUNATE & YOKAI</Text>
+                {renderLifeGems(gameState.opponent.lives)}
+              </View>
+              <Text numberOfLines={1} style={styles.lordName}>
+                {gameState.opponent.name}
+              </Text>
+              <View style={styles.lordStatsRow}>
+                <Text style={styles.lordScoreText}>{gameState.opponent.totalScore}</Text>
+                <Text style={styles.lordCardsCount}>
+                  {gameState.opponent.hand.length} Hand • {gameState.opponent.deck.length} Deck
+                </Text>
+              </View>
+              {gameState.opponent.passed && (
+                <View style={styles.passedBadge}>
+                  <Text style={styles.passedBadgeText}>PASSED ROUND</Text>
+                </View>
+              )}
+            </View>
+
+            {/* ACTIVE WEATHER BATTLEFIELD ZONE */}
+            <View style={styles.weatherZoneCard}>
+              <Text style={styles.weatherZoneHeader}>WEATHER FRONT</Text>
+              <View style={styles.weatherPillsRow}>
+                <View
+                  style={[
+                    styles.weatherPill,
+                    gameState.weather.frost && styles.weatherPillFrost,
+                  ]}
+                >
+                  <GlyphIcon name="snowflake" size={11} color="#FFF" />
+                  <Text style={styles.weatherPillText}>FROST</Text>
+                </View>
+                <View
+                  style={[
+                    styles.weatherPill,
+                    gameState.weather.fog && styles.weatherPillFog,
+                  ]}
+                >
+                  <GlyphIcon name="cloud" size={11} color="#FFF" />
+                  <Text style={styles.weatherPillText}>FOG</Text>
+                </View>
+                <View
+                  style={[
+                    styles.weatherPill,
+                    gameState.weather.rain && styles.weatherPillRain,
+                  ]}
+                >
+                  <GlyphIcon name="rain" size={11} color="#FFF" />
+                  <Text style={styles.weatherPillText}>RAIN</Text>
+                </View>
+              </View>
+            </View>
+
+            {/* REAL-TIME COMBAT DISPATCH LOG */}
+            <View style={styles.combatLogCard}>
+              <Text style={styles.combatLogHeader}>CHRONICLE OF BATTLE</Text>
+              <ScrollView style={styles.logScrollView} showsVerticalScrollIndicator={false}>
+                {gameState.combatLog.slice(0, 8).map((log, idx) => (
+                  <Text key={idx} style={styles.logLine}>
+                    • {log}
+                  </Text>
+                ))}
+              </ScrollView>
+            </View>
+
+            {/* PLAYER PROFILE CARD */}
+            <View
+              style={[
+                styles.lordCard,
+                gameState.activeTurn === 'player' && styles.lordCardActive,
+              ]}
+            >
+              <View style={styles.lordHeader}>
+                <Text style={[styles.lordFactionTag, { color: '#38BDF8' }]}>
+                  HAYABUSA CLAN
+                </Text>
+                {renderLifeGems(gameState.player.lives)}
+              </View>
+              <Text numberOfLines={1} style={styles.lordName}>
+                {gameState.player.name}
+              </Text>
+              <View style={styles.lordStatsRow}>
+                <Text style={[styles.lordScoreText, { color: '#38BDF8' }]}>
+                  {gameState.player.totalScore}
+                </Text>
+                <Text style={styles.lordCardsCount}>
+                  {gameState.player.hand.length} Hand • {gameState.player.deck.length} Deck
+                </Text>
+              </View>
+              {gameState.player.passed && (
+                <View style={styles.passedBadge}>
+                  <Text style={styles.passedBadgeText}>PASSED ROUND</Text>
+                </View>
+              )}
+            </View>
+          </View>
+        )}
 
         {/* RIGHT COLUMN: 6 TACTICAL COMBAT ROWS & PLAYER HAND */}
         <View style={styles.boardMainArea}>
+          {hornPromptCard && (
+            <View style={styles.hornPromptBanner}>
+              <Text style={styles.hornPromptText}>
+                TAP ONE OF YOUR 3 ROWS TO PLACE COMMANDER'S WAR HORN
+              </Text>
+              <TouchableOpacity
+                style={styles.hornCancelBtn}
+                onPress={() => setHornPromptCard(null)}
+              >
+                <Text style={styles.hornCancelText}>CANCEL</Text>
+              </TouchableOpacity>
+            </View>
+          )}
+
           {/* OPPONENT ROWS (Siege, Ranged, Melee) */}
           <View style={styles.sideRowsBlock}>
-            {renderBoardRow('siege', 'opponent', 'OPPONENT SIEGE ROW', '🎯')}
-            {renderBoardRow('ranged', 'opponent', 'OPPONENT RANGED ROW', '🏹')}
-            {renderBoardRow('melee', 'opponent', 'OPPONENT MELEE ROW', '⚔️')}
+            {renderBoardRow('siege', 'opponent', 'OPPONENT SIEGE ROW', 'shield')}
+            {renderBoardRow('ranged', 'opponent', 'OPPONENT RANGED ROW', 'bolt')}
+            {renderBoardRow('melee', 'opponent', 'OPPONENT MELEE ROW', 'sword')}
           </View>
 
           {/* CENTER BATTLEFIELD DIVIDER */}
@@ -362,17 +448,17 @@ export const GwentScreen: React.FC<Props> = ({
             <View style={styles.dividerLine} />
             <Text style={styles.dividerBannerText}>
               {gameState.activeTurn === 'player'
-                ? '⚡ RYU HAYABUSA PRIORITY'
-                : '🛡️ OPPONENT CONTEMPLATING...'}
+                ? 'RYU HAYABUSA PRIORITY'
+                : 'OPPONENT CONTEMPLATING...'}
             </Text>
             <View style={styles.dividerLine} />
           </View>
 
           {/* PLAYER ROWS (Melee, Ranged, Siege) */}
           <View style={styles.sideRowsBlock}>
-            {renderBoardRow('melee', 'player', 'PLAYER CLOSE COMBAT ROW', '⚔️')}
-            {renderBoardRow('ranged', 'player', 'PLAYER RANGED ARTILLERY ROW', '🏹')}
-            {renderBoardRow('siege', 'player', 'PLAYER SIEGE BATTERY ROW', '🎯')}
+            {renderBoardRow('melee', 'player', 'PLAYER CLOSE COMBAT ROW', 'sword')}
+            {renderBoardRow('ranged', 'player', 'PLAYER RANGED ARTILLERY ROW', 'bolt')}
+            {renderBoardRow('siege', 'player', 'PLAYER SIEGE BATTERY ROW', 'shield')}
           </View>
 
           {/* BOTTOM CONTROLS & PLAYER HAND CAROUSEL */}
@@ -427,11 +513,10 @@ export const GwentScreen: React.FC<Props> = ({
       {gameState.status === 'mulligan' && (
         <View style={styles.mulliganOverlay}>
           <View style={styles.mulliganCard}>
-            <Text style={styles.mulliganTag}>WAR ROOM TACTICAL DRAFT</Text>
-            <Text style={styles.mulliganTitle}>MULLIGAN PHASE</Text>
+            <Text style={styles.mulliganTag}>Opening Hand</Text>
+            <Text style={styles.mulliganTitle}>Redraw Cards</Text>
             <Text style={styles.mulliganDesc}>
-              Tap up to {gameState.mulligansRemaining} card(s) to reshuffle them into your deck
-              and draw fresh tactical options:
+              Select up to {gameState.mulligansRemaining} cards to swap with your deck.
             </Text>
 
             <ScrollView
@@ -451,7 +536,7 @@ export const GwentScreen: React.FC<Props> = ({
                       style={styles.redrawPill}
                       onPress={() => handleMulliganRedraw(card.id)}
                     >
-                      <Text style={styles.redrawPillText}>REDRAW</Text>
+                      <Text style={styles.redrawPillText}>Redraw</Text>
                     </TouchableOpacity>
                   )}
                 </View>
@@ -462,7 +547,7 @@ export const GwentScreen: React.FC<Props> = ({
               style={styles.mulliganLockBtn}
               onPress={handleFinishMulligan}
             >
-              <Text style={styles.mulliganLockBtnText}>LOCK IN HAND & BEGIN DUEL</Text>
+              <Text style={styles.mulliganLockBtnText}>Confirm Hand</Text>
             </TouchableOpacity>
           </View>
         </View>
@@ -472,10 +557,10 @@ export const GwentScreen: React.FC<Props> = ({
       {gameState.status === 'round_end' && (
         <View style={styles.modalOverlay}>
           <View style={styles.roundEndCard}>
-            <Text style={styles.roundEndTag}>ROUND {gameState.round} FINISHED</Text>
+            <Text style={styles.roundEndTag}>Round {gameState.round} Complete</Text>
             <Text style={styles.roundEndScoreText}>
-              {gameState.player.name}: {gameState.player.totalScore} vs{' '}
-              {gameState.opponent.totalScore} :{gameState.opponent.name}
+              {gameState.player.name} {gameState.player.totalScore} vs{' '}
+              {gameState.opponent.totalScore} {gameState.opponent.name}
             </Text>
 
             <View style={styles.roundGemsStatusRow}>
@@ -483,7 +568,7 @@ export const GwentScreen: React.FC<Props> = ({
                 <Text style={styles.roundLordName}>{gameState.player.name}</Text>
                 {renderLifeGems(gameState.player.lives)}
               </View>
-              <Text style={styles.roundVsText}>VS</Text>
+              <Text style={styles.roundVsText}>vs</Text>
               <View style={styles.roundGemCol}>
                 <Text style={styles.roundLordName}>{gameState.opponent.name}</Text>
                 {renderLifeGems(gameState.opponent.lives)}
@@ -491,7 +576,7 @@ export const GwentScreen: React.FC<Props> = ({
             </View>
 
             <TouchableOpacity style={styles.nextRoundBtn} onPress={handleNextRound}>
-              <Text style={styles.nextRoundBtnText}>COMMENCE NEXT ROUND</Text>
+              <Text style={styles.nextRoundBtnText}>Next Round</Text>
             </TouchableOpacity>
           </View>
         </View>
@@ -508,24 +593,29 @@ export const GwentScreen: React.FC<Props> = ({
                 : styles.gameOverDefeat,
             ]}
           >
-            <Text style={styles.gameOverTag}>
-              {gameState.matchWinner === 'player' ? '👑 GWENT SUPREMACY' : '💀 VANQUISHED'}
-            </Text>
+            <View style={styles.gameOverTagRow}>
+              <GlyphIcon
+                name={gameState.matchWinner === 'player' ? 'crown' : 'skull'}
+                size={15}
+                color={gameState.matchWinner === 'player' ? '#D4A359' : '#C83E4D'}
+              />
+              <Text style={styles.gameOverTag}>
+                {gameState.matchWinner === 'player' ? 'Victory' : 'Defeat'}
+              </Text>
+            </View>
             <Text style={styles.gameOverTitle}>
-              {gameState.matchWinner === 'player'
-                ? 'VICTORY IN THE TAVERN!'
-                : 'DEFEAT IN THE TAVERN'}
+              {gameState.matchWinner === 'player' ? 'Victory' : 'Defeat'}
             </Text>
             <Text style={styles.gameOverSub}>
               {gameState.matchWinner === 'player'
-                ? `Ryu Hayabusa claimed 2 rounds! The Shogunate withdraws in defeat.`
-                : `The Shogunate took 2 rounds. Your deck yields the tavern table.`}
+                ? `Won 2 rounds against ${gameState.opponent.name}.`
+                : `${gameState.opponent.name} claimed 2 rounds.`}
             </Text>
 
             <View style={styles.gameOverRewardsBox}>
-              <Text style={styles.gameOverRewardTitle}>TACTICAL SPOILS:</Text>
+              <Text style={styles.gameOverRewardTitle}>Rewards</Text>
               <Text style={styles.gameOverRewardLine}>
-                {gameState.matchWinner === 'player' ? '+45 MMR • 🪙 150 Gold • 💎 15 Gems' : '+5 MMR • 🪙 35 Gold'}
+                {gameState.matchWinner === 'player' ? '+45 MMR · +150 Gold · +15 Gems' : '+5 MMR · +35 Gold'}
               </Text>
             </View>
 
@@ -534,11 +624,11 @@ export const GwentScreen: React.FC<Props> = ({
                 style={styles.playAgainBtn}
                 onPress={() => {
                   GameStudioEngine.playSfx('power_surge');
+                  rewardGrantedRef.current = false;
                   setGameState(GwentEngine.initMatch(playerName));
-                  if (onMatchComplete) onMatchComplete(gameState.matchWinner === 'player');
                 }}
               >
-                <Text style={styles.playAgainBtnText}>PLAY AGAIN</Text>
+                <Text style={styles.playAgainBtnText}>Play Again</Text>
               </TouchableOpacity>
               <TouchableOpacity
                 style={styles.lobbyReturnBtn}
@@ -547,7 +637,7 @@ export const GwentScreen: React.FC<Props> = ({
                   onExit();
                 }}
               >
-                <Text style={styles.lobbyReturnBtnText}>RETURN TO LOBBY</Text>
+                <Text style={styles.lobbyReturnBtnText}>Return to Lobby</Text>
               </TouchableOpacity>
             </View>
           </View>
@@ -569,14 +659,14 @@ export const GwentScreen: React.FC<Props> = ({
                 style={styles.promptActionBtn}
                 onPress={() => executePlayCard(agilePromptCard.id, 'melee')}
               >
-                <Text style={styles.promptActionBtnText}>⚔️ CLOSE COMBAT (MELEE)</Text>
+                <Text style={styles.promptActionBtnText}>CLOSE COMBAT (MELEE)</Text>
               </TouchableOpacity>
               <TouchableOpacity
                 style={[styles.promptActionBtn, { borderColor: '#10B981' }]}
                 onPress={() => executePlayCard(agilePromptCard.id, 'ranged')}
               >
                 <Text style={[styles.promptActionBtnText, { color: '#10B981' }]}>
-                  🏹 RANGED DISTANCE
+                  RANGED DISTANCE
                 </Text>
               </TouchableOpacity>
             </View>
@@ -603,7 +693,7 @@ export const GwentScreen: React.FC<Props> = ({
         onClose={() => {
           setShowPlayerGraveyard(false);
           if (gameState.medicPending) {
-            setGameState((prev) => ({ ...prev, medicPending: false }));
+            setGameState((prev) => GwentEngine.cancelMedic(prev));
           }
         }}
       />
@@ -627,8 +717,12 @@ const styles = StyleSheet.create({
     borderBottomColor: '#3D2F24',
   },
   exitBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
     paddingHorizontal: 10,
-    paddingVertical: 6,
+    paddingVertical: 8,
+    minHeight: 38,
     backgroundColor: '#2E241E',
     borderRadius: 4,
     borderWidth: 1,
@@ -657,9 +751,13 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
   },
   inspectDeckBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
     backgroundColor: '#2E241E',
     paddingHorizontal: 10,
-    paddingVertical: 6,
+    paddingVertical: 8,
+    minHeight: 38,
     borderRadius: 4,
     borderWidth: 1,
     borderColor: '#544133',
@@ -672,6 +770,99 @@ const styles = StyleSheet.create({
   boardLayout: {
     flex: 1,
     flexDirection: 'row',
+  },
+  boardLayoutCompact: {
+    flexDirection: 'column',
+  },
+  compactHudBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 8,
+    paddingVertical: 6,
+    gap: 6,
+    backgroundColor: '#181411',
+    borderBottomWidth: 1,
+    borderBottomColor: '#3D2F24',
+  },
+  compactLordCell: {
+    flex: 1,
+    backgroundColor: '#241D17',
+    borderRadius: 6,
+    borderWidth: 1,
+    borderColor: '#453528',
+    padding: 6,
+  },
+  compactLordTop: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  compactLordName: {
+    flex: 1,
+    color: '#F5E6D3',
+    fontSize: 10,
+    fontWeight: '900',
+    marginRight: 4,
+  },
+  compactLordBottom: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'baseline',
+    marginTop: 2,
+  },
+  compactScore: {
+    color: '#F59E0B',
+    fontSize: 16,
+    fontWeight: '900',
+  },
+  compactCardCount: {
+    color: '#A89F91',
+    fontSize: 9,
+    fontWeight: '700',
+  },
+  compactWeatherCol: {
+    flexDirection: 'row',
+    gap: 4,
+  },
+  compactWeatherChip: {
+    width: 24,
+    height: 24,
+    borderRadius: 4,
+    backgroundColor: '#27201A',
+    alignItems: 'center',
+    justifyContent: 'center',
+    opacity: 0.35,
+  },
+  hornPromptBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    backgroundColor: '#451A03',
+    borderWidth: 1,
+    borderColor: '#F59E0B',
+    borderRadius: 6,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    marginBottom: 4,
+  },
+  hornPromptText: {
+    flex: 1,
+    color: '#FEF3C7',
+    fontSize: 10,
+    fontWeight: '900',
+  },
+  hornCancelBtn: {
+    backgroundColor: '#27201A',
+    borderRadius: 4,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    marginLeft: 8,
+  },
+  hornCancelText: {
+    color: '#FDE68A',
+    fontSize: 9,
+    fontWeight: '800',
   },
   leftSidebarCol: {
     width: 170,
@@ -773,11 +964,14 @@ const styles = StyleSheet.create({
     gap: 3,
   },
   weatherPill: {
+    flexDirection: 'row',
+    gap: 5,
     backgroundColor: '#27201A',
     paddingVertical: 3,
     paddingHorizontal: 6,
     borderRadius: 4,
     alignItems: 'center',
+    justifyContent: 'center',
     opacity: 0.35,
   },
   weatherPillFrost: {
@@ -1113,6 +1307,11 @@ const styles = StyleSheet.create({
     shadowColor: '#DC2626',
     shadowOpacity: 0.8,
     shadowRadius: 20,
+  },
+  gameOverTagRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
   },
   gameOverTag: {
     fontSize: 12,

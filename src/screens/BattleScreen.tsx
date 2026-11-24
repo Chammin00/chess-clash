@@ -1,5 +1,5 @@
-import React, { useState, useEffect, useRef } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, ScrollView, Alert } from 'react-native';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
+import { View, Text, StyleSheet, TouchableOpacity, ScrollView } from 'react-native';
 import { BoardSlot } from '../components/BoardSlot';
 import { CardView } from '../components/CardView';
 import { HeroView } from '../components/HeroView';
@@ -10,6 +10,9 @@ import { PlayerProfile } from '../types/mmr';
 import { OpponentMatchCandidate, MatchmakerService } from '../services/matchmakerService';
 import { MmrEngine } from '../services/mmrEngine';
 import { SoundService } from '../services/soundService';
+import { getCardById, STARTER_DECK_CARD_IDS } from '../config/cards';
+import { AppFeedback } from '../components/AppFeedbackProvider';
+import { GlyphIcon } from '../components/GlyphIcon';
 
 interface Props {
   playerProfile: PlayerProfile;
@@ -31,9 +34,16 @@ export const BattleScreen: React.FC<Props> = ({
   const [selectedUnitInstanceId, setSelectedUnitInstanceId] = useState<string | null>(null);
   const [combatLogs, setCombatLogs] = useState<CombatLogEntry[]>([]);
 
-  // Player State
+  // Player State (constructed from player's saved deck, falling back to starter deck)
   const [playerState, setPlayerState] = useState<PlayerBattleState>(() => {
-    const deck = MatchmakerService.shuffle([...opponent.deck]);
+    const resolved = (playerProfile.deckCardIds || [])
+      .map(id => getCardById(id))
+      .filter((c): c is Card => !!c);
+    const deckSource =
+      resolved.length >= 10
+        ? resolved
+        : STARTER_DECK_CARD_IDS.map(id => getCardById(id)).filter((c): c is Card => !!c);
+    const deck = MatchmakerService.shuffle(deckSource.map(c => ({ ...c })));
     const hand = deck.splice(0, 3);
     return {
       id: playerProfile.id,
@@ -51,7 +61,7 @@ export const BattleScreen: React.FC<Props> = ({
 
   // Opponent State
   const [opponentState, setOpponentState] = useState<PlayerBattleState>(() => {
-    const deck = MatchmakerService.shuffle([...opponent.deck]);
+    const deck = MatchmakerService.shuffle(opponent.deck.map(c => ({ ...c })));
     const hand = deck.splice(0, 3);
     return {
       id: opponent.id,
@@ -68,27 +78,53 @@ export const BattleScreen: React.FC<Props> = ({
     };
   });
 
-  const addLog = (text: string, type: CombatLogEntry['type'], actor: 'player' | 'opponent') => {
-    setCombatLogs(prev => [
-      { id: Math.random().toString(), turn, text, type, actor },
-      ...prev.slice(0, 15),
-    ]);
-  };
+  const playerStateRef = useRef(playerState);
+  const opponentStateRef = useRef(opponentState);
+  const phaseRef = useRef(phase);
+  const turnRef = useRef(turn);
+  const botTimersRef = useRef<Array<ReturnType<typeof setTimeout>>>([]);
 
-  // Turn Timer countdown
   useEffect(() => {
-    if (phase === 'victory' || phase === 'defeat') return;
+    playerStateRef.current = playerState;
+  }, [playerState]);
+
+  useEffect(() => {
+    opponentStateRef.current = opponentState;
+  }, [opponentState]);
+
+  useEffect(() => {
+    phaseRef.current = phase;
+  }, [phase]);
+
+  useEffect(() => {
+    turnRef.current = turn;
+  }, [turn]);
+
+  useEffect(() => {
+    return () => {
+      for (const id of botTimersRef.current) {
+        clearTimeout(id);
+      }
+      botTimersRef.current = [];
+    };
+  }, []);
+
+  const addLog = useCallback(
+    (text: string, type: CombatLogEntry['type'], actor: 'player' | 'opponent') => {
+      setCombatLogs(prev => [
+        { id: Math.random().toString(), turn: turnRef.current, text, type, actor },
+        ...prev.slice(0, 15),
+      ]);
+    },
+    []
+  );
+
+  // Turn Timer countdown (pure state decrement)
+  useEffect(() => {
+    if (phase !== 'player_turn') return;
 
     const timer = setInterval(() => {
-      setTurnTimeLeft(prev => {
-        if (prev <= 1) {
-          if (phase === 'player_turn') {
-            endPlayerTurn();
-          }
-          return 25;
-        }
-        return prev - 1;
-      });
+      setTurnTimeLeft(prev => (prev > 0 ? prev - 1 : 0));
     }, 1000);
 
     return () => clearInterval(timer);
@@ -157,7 +193,7 @@ export const BattleScreen: React.FC<Props> = ({
 
     if (card.type === 'unit') {
       if (playerState.board.length >= 4) {
-        Alert.alert('Board Full', 'You can only have up to 4 units on the battlefield.');
+        AppFeedback.notify('Board Full', 'You can only have up to 4 units on the battlefield.', 'warning');
         return;
       }
 
@@ -171,7 +207,7 @@ export const BattleScreen: React.FC<Props> = ({
         hasGuard: card.effect?.type === 'guard',
       };
 
-      // Apply battlecry effects
+      // Apply summon battlecry effects
       if (card.effect?.type === 'damage_all') {
         const dmg = card.effect.value;
         setOpponentState(opp => ({
@@ -180,17 +216,23 @@ export const BattleScreen: React.FC<Props> = ({
             .map(u => ({ ...u, currentHp: u.currentHp - dmg }))
             .filter(u => u.currentHp > 0),
         }));
-        addLog(`💥 ${card.name} dealt ${dmg} damage to all enemy units!`, 'spell', 'player');
+        addLog(`${card.name} dealt ${dmg} damage to all enemy units!`, 'spell', 'player');
       }
 
+      const summonHeal = card.effect?.type === 'heal_hero' ? card.effect.value : 0;
       setPlayerState(prev => ({
         ...prev,
         currentMana: prev.currentMana - card.cost,
+        hp: Math.min(prev.maxHp, prev.hp + summonHeal),
         board: [...prev.board, newUnit],
         hand: prev.hand.filter((_, i) => i !== index),
       }));
 
-      addLog(`🛡️ Summoned ${card.name}`, 'summon', 'player');
+      if (summonHeal > 0) {
+        addLog(`Summoned ${card.name} (+${summonHeal} Hero HP)`, 'heal', 'player');
+      } else {
+        addLog(`Summoned ${card.name}`, 'summon', 'player');
+      }
     } else if (card.type === 'spell') {
       // Cast Spell
       SoundService.playCardDrop();
@@ -237,7 +279,7 @@ export const BattleScreen: React.FC<Props> = ({
 
     if (targetUnit) {
       if (oppGuards.length > 0 && !targetUnit.hasGuard) {
-        Alert.alert('Guard Active', 'You must attack enemy units with Guard first!');
+        AppFeedback.notify('Guard Active', 'You must attack enemy units with Guard first!', 'warning');
         return;
       }
 
@@ -260,11 +302,15 @@ export const BattleScreen: React.FC<Props> = ({
           .filter(u => u.currentHp > 0),
       }));
 
-      addLog(`⚔️ ${attacker.name} attacked ${targetUnit.name}`, 'attack', 'player');
+      addLog(`${attacker.name} attacked ${targetUnit.name}`, 'attack', 'player');
     } else {
       // Attack Hero
       if (oppGuards.length > 0) {
-        Alert.alert('Guard Active', 'You cannot attack the enemy hero while a Guard unit is on the field!');
+        AppFeedback.notify(
+          'Guard Active',
+          'You cannot attack the enemy hero while a Guard unit is on the field!',
+          'warning'
+        );
         return;
       }
 
@@ -279,37 +325,56 @@ export const BattleScreen: React.FC<Props> = ({
         board: prev.board.map(u => (u.instanceId === attacker.instanceId ? { ...u, canAttack: false } : u)),
       }));
 
-      addLog(`🎯 ${attacker.name} hit Enemy Hero for ${attacker.currentAttack} DMG!`, 'attack', 'player');
+      addLog(`${attacker.name} hit Enemy Hero for ${attacker.currentAttack} DMG!`, 'attack', 'player');
     }
 
     setSelectedUnitInstanceId(null);
   };
 
   // Turn Transitions
-  const endPlayerTurn = () => {
+  const endPlayerTurn = useCallback(() => {
+    if (phaseRef.current !== 'player_turn') return;
     setSelectedUnitInstanceId(null);
     setSelectedHandIndex(null);
     setPhase('opponent_turn');
-    addLog(`⏳ Turn passed to ${opponent.name}`, 'turn', 'player');
+    phaseRef.current = 'opponent_turn';
+    addLog(`Turn passed to ${opponent.name}`, 'turn', 'player');
 
     // Execute Bot AI Turn after short dramatic delay
-    setTimeout(() => {
+    const tId = setTimeout(() => {
       runBotTurn();
-    }, 1200);
-  };
+    }, 1000);
+    botTimersRef.current.push(tId);
+  }, [opponent.name, addLog]);
+
+  useEffect(() => {
+    if (phase === 'player_turn' && turnTimeLeft === 0) {
+      endPlayerTurn();
+    }
+  }, [phase, turnTimeLeft, endPlayerTurn]);
 
   const runBotTurn = () => {
+    if (phaseRef.current === 'victory' || phaseRef.current === 'defeat') return;
+
+    const currentOpp = opponentStateRef.current;
+    const currentPlayer = playerStateRef.current;
+
     // 1. Ramp mana for bot
-    const newMaxMana = Math.min(10, opponentState.maxMana + 1);
-    let workingOppState: PlayerBattleState = {
-      ...opponentState,
+    const newMaxMana = Math.min(10, currentOpp.maxMana + 1);
+    const workingOppState: PlayerBattleState = {
+      ...currentOpp,
       maxMana: newMaxMana,
       currentMana: newMaxMana,
-      board: opponentState.board.map(u => ({ ...u, canAttack: true })),
+      hand: [...currentOpp.hand],
+      deck: [...currentOpp.deck],
+      board: currentOpp.board.map(u => ({ ...u, canAttack: true })),
     };
 
+    let workingPlayerHp = currentPlayer.hp;
+    let workingPlayerBoard = currentPlayer.board.map(u => ({ ...u }));
+
     // Draw card for bot
-    if (workingOppState.deck.length > 0) {
+    if (workingOppState.deck.length > 0 && workingOppState.hand.length < 7) {
       const drawn = workingOppState.deck[0];
       workingOppState.deck = workingOppState.deck.slice(1);
       workingOppState.hand = [...workingOppState.hand, drawn];
@@ -318,8 +383,13 @@ export const BattleScreen: React.FC<Props> = ({
     // AI decisions
     const { cardsToPlay, attacks } = MatchmakerService.calculateAiTurnActions(
       workingOppState,
-      playerState
+      { ...currentPlayer, hp: workingPlayerHp, board: workingPlayerBoard }
     );
+
+    const removeSingleCopy = (hand: Card[], cardId: string) => {
+      const idx = hand.findIndex(c => c.id === cardId);
+      if (idx !== -1) hand.splice(idx, 1);
+    };
 
     // Process Bot Card Plays
     for (const card of cardsToPlay) {
@@ -333,56 +403,81 @@ export const BattleScreen: React.FC<Props> = ({
           hasGuard: card.effect?.type === 'guard',
         });
         workingOppState.currentMana -= card.cost;
-        workingOppState.hand = workingOppState.hand.filter(c => c.id !== card.id);
-        addLog(`👾 ${opponent.name} summoned ${card.name}`, 'summon', 'opponent');
+        removeSingleCopy(workingOppState.hand, card.id);
+
+        if (card.effect?.type === 'damage_all') {
+          const dmg = card.effect.value;
+          workingPlayerBoard = workingPlayerBoard
+            .map(u => ({ ...u, currentHp: u.currentHp - dmg }))
+            .filter(u => u.currentHp > 0);
+          addLog(`${opponent.name}'s ${card.name} dealt ${dmg} AoE damage!`, 'spell', 'opponent');
+        } else if (card.effect?.type === 'heal_hero') {
+          workingOppState.hp = Math.min(workingOppState.maxHp, workingOppState.hp + card.effect.value);
+          addLog(`${opponent.name} summoned ${card.name} (+${card.effect.value} HP)`, 'heal', 'opponent');
+        } else {
+          addLog(`${opponent.name} summoned ${card.name}`, 'summon', 'opponent');
+        }
       } else if (card.type === 'spell') {
         if (card.effect?.type === 'heal_hero') {
           workingOppState.hp = Math.min(workingOppState.maxHp, workingOppState.hp + card.effect.value);
+          addLog(`${opponent.name} cast ${card.name} (+${card.effect.value} HP)`, 'heal', 'opponent');
         } else if (card.effect?.type === 'damage_target') {
-          setPlayerState(p => ({ ...p, hp: Math.max(0, p.hp - card.effect!.value) }));
+          workingPlayerHp = Math.max(0, workingPlayerHp - card.effect.value);
+          addLog(`${opponent.name} cast ${card.name} for ${card.effect.value} DMG!`, 'spell', 'opponent');
         }
         workingOppState.currentMana -= card.cost;
-        workingOppState.hand = workingOppState.hand.filter(c => c.id !== card.id);
+        removeSingleCopy(workingOppState.hand, card.id);
       }
     }
 
     // Process Bot Attacks
     for (const atk of attacks) {
       const botUnit = workingOppState.board.find(u => u.instanceId === atk.attackerInstanceId);
-      if (!botUnit) continue;
+      if (!botUnit || botUnit.currentHp <= 0) continue;
 
       if (atk.targetId === 'hero') {
-        setPlayerState(p => ({ ...p, hp: Math.max(0, p.hp - botUnit.currentAttack) }));
-        addLog(`🗡️ ${botUnit.name} attacked your Hero for ${botUnit.currentAttack} DMG!`, 'attack', 'opponent');
+        workingPlayerHp = Math.max(0, workingPlayerHp - botUnit.currentAttack);
+        botUnit.canAttack = false;
+        addLog(`${botUnit.name} attacked your Hero for ${botUnit.currentAttack} DMG!`, 'attack', 'opponent');
       } else {
-        const playerUnit = playerState.board.find(u => u.instanceId === atk.targetId);
-        if (playerUnit) {
-          const pRemaining = playerUnit.currentHp - botUnit.currentAttack;
+        const targetIdx = workingPlayerBoard.findIndex(u => u.instanceId === atk.targetId);
+        if (targetIdx !== -1) {
+          const playerUnit = workingPlayerBoard[targetIdx];
+          playerUnit.currentHp -= botUnit.currentAttack;
           botUnit.currentHp -= playerUnit.currentAttack;
-
-          setPlayerState(p => ({
-            ...p,
-            board: p.board
-              .map(u => (u.instanceId === playerUnit.instanceId ? { ...u, currentHp: pRemaining } : u))
-              .filter(u => u.currentHp > 0),
-          }));
-          addLog(`⚔️ ${botUnit.name} fought ${playerUnit.name}`, 'attack', 'opponent');
+          botUnit.canAttack = false;
+          if (playerUnit.currentHp <= 0) {
+            workingPlayerBoard.splice(targetIdx, 1);
+          }
+          addLog(`${botUnit.name} fought ${playerUnit.name}`, 'attack', 'opponent');
         }
       }
     }
 
     workingOppState.board = workingOppState.board.filter(u => u.currentHp > 0);
     setOpponentState(workingOppState);
+    setPlayerState(prev => ({
+      ...prev,
+      hp: workingPlayerHp,
+      board: workingPlayerBoard,
+    }));
+
+    if (workingPlayerHp <= 0 || workingOppState.hp <= 0) {
+      return;
+    }
 
     // End Bot Turn and return to player
-    setTimeout(() => {
-      setTurn(t => t + 1);
+    const endTimerId = setTimeout(() => {
+      if (phaseRef.current === 'victory' || phaseRef.current === 'defeat') return;
+
+      const nextTurnNum = turnRef.current + 1;
+      setTurn(nextTurnNum);
       setTurnTimeLeft(25);
 
       // Player start of turn
       setPlayerState(p => {
         const nextMaxMana = Math.min(10, p.maxMana + 1);
-        let newHand = [...p.hand];
+        const newHand = [...p.hand];
         let newDeck = [...p.deck];
         if (newDeck.length > 0 && newHand.length < 7) {
           newHand.push(newDeck[0]);
@@ -399,8 +494,9 @@ export const BattleScreen: React.FC<Props> = ({
       });
 
       setPhase('player_turn');
-      addLog(`⚔️ Turn ${turn + 1}: Your turn! Mana refreshed.`, 'turn', 'player');
-    }, 1500);
+      addLog(`Turn ${nextTurnNum}: Your turn! Mana refreshed.`, 'turn', 'player');
+    }, 1100);
+    botTimersRef.current.push(endTimerId);
   };
 
   const hasOpponentGuards = opponentState.board.some(u => u.hasGuard && u.currentHp > 0);
@@ -425,8 +521,8 @@ export const BattleScreen: React.FC<Props> = ({
           <Text style={styles.turnClockLabel}>Turn {turn}</Text>
         </View>
 
-        <TouchableOpacity style={styles.surrenderBtn} onPress={onSurrender}>
-          <Text style={styles.surrenderText}>🏳️</Text>
+        <TouchableOpacity style={styles.surrenderBtn} onPress={onSurrender} accessibilityLabel="Surrender match">
+          <GlyphIcon name="flag" size={16} color="#F85149" />
         </TouchableOpacity>
       </View>
 
@@ -451,7 +547,7 @@ export const BattleScreen: React.FC<Props> = ({
       {/* Action Ticker / Combat Log */}
       <View style={styles.tickerBar}>
         <Text numberOfLines={1} style={styles.tickerText}>
-          {combatLogs.length > 0 ? combatLogs[0].text : '⚔️ The duel begins! Draw cards & strike!'}
+          {combatLogs.length > 0 ? combatLogs[0].text : 'The duel begins! Draw cards and strike!'}
         </Text>
       </View>
 

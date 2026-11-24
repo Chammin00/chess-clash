@@ -1,4 +1,31 @@
 import { GameThemeId, ThemeConfig } from './types';
+import { GlyphName } from '../components/GlyphIcon';
+
+export function getKingdomGlyph(themeId: GameThemeId): GlyphName {
+  switch (themeId) {
+    case 'ninjas':
+      return 'sword';
+    case 'samurais':
+      return 'shield';
+    case 'pirates':
+      return 'flag';
+    case 'animals':
+      return 'crown';
+    case 'sea_creatures':
+      return 'rain';
+    case 'cyber_mecha':
+      return 'cpu';
+    case 'necropolis':
+      return 'skull';
+    case 'mythic_gods':
+      return 'bolt';
+    case 'jurassic':
+      return 'flame';
+    case 'space_fleet':
+    default:
+      return 'star';
+  }
+}
 
 export const THEME_CONFIGS: Record<GameThemeId, ThemeConfig> = {
   ninjas: {

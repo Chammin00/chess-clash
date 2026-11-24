@@ -3,6 +3,7 @@ import { View, Text, StyleSheet, TouchableOpacity, ScrollView } from 'react-nati
 import { MapNode, SpireRunState } from '../types/spire';
 import { SpireMapNodeVector } from '../components/SpireVectorArt';
 import { GameStudioEngine } from '../services/gameStudioEngine';
+import { GlyphIcon } from '../components/GlyphIcon';
 
 interface Props {
   runState: SpireRunState;
@@ -19,27 +20,15 @@ export const SpireMapScreen: React.FC<Props> = ({
 }) => {
   const { hero, floor, map } = runState;
 
-  const getNodeIcon = (type: MapNode['type']) => {
-    switch (type) {
-      case 'monster': return '👾';
-      case 'elite': return '⚡';
-      case 'rest': return '💠';
-      case 'shop': return '🛸';
-      case 'event': return '🌀';
-      case 'boss': return '🌌';
-      default: return '📍';
-    }
-  };
-
   const getNodeTitle = (type: MapNode['type']) => {
     switch (type) {
-      case 'monster': return 'Hostile';
+      case 'monster': return 'Battle';
       case 'elite': return 'Elite';
-      case 'rest': return 'Forge';
-      case 'shop': return 'Market';
-      case 'event': return 'Anomaly';
-      case 'boss': return 'Nexus Core';
-      default: return 'Sector';
+      case 'rest': return 'Shrine';
+      case 'shop': return 'Merchant';
+      case 'event': return 'Event';
+      case 'boss': return 'Boss';
+      default: return 'Room';
     }
   };
 
@@ -48,29 +37,29 @@ export const SpireMapScreen: React.FC<Props> = ({
       {/* Top HUD */}
       <View style={styles.topHud}>
         <View style={styles.hudStat}>
-          <Text style={styles.hudEmoji}>❤️</Text>
+          <GlyphIcon name="heart" size={14} color="#C83E4D" style={styles.hudEmoji} />
           <Text style={styles.hudValue}>{hero.hp}/{hero.maxHp}</Text>
         </View>
 
         <View style={styles.hudStat}>
-          <Text style={styles.hudEmoji}>🪙</Text>
-          <Text style={styles.hudValue}>{hero.gold} Credits</Text>
+          <GlyphIcon name="gold" size={14} color="#D4A359" style={styles.hudEmoji} />
+          <Text style={styles.hudValue}>{hero.gold} Gold</Text>
         </View>
 
         <TouchableOpacity style={styles.hudBtn} onPress={onOpenDeck}>
-          <Text style={styles.hudEmoji}>🃏</Text>
+          <GlyphIcon name="deck" size={14} color="#D4A359" style={styles.hudEmoji} />
           <Text style={styles.hudValue}>{hero.deck.length} Cards</Text>
         </TouchableOpacity>
 
-        <TouchableOpacity style={styles.surrenderBtn} onPress={onAbandonRun}>
-          <Text style={styles.surrenderText}>🏳️</Text>
+        <TouchableOpacity style={styles.surrenderBtn} onPress={onAbandonRun} accessibilityLabel="Abandon run">
+          <GlyphIcon name="flag" size={16} color="#8B949E" />
         </TouchableOpacity>
       </View>
 
       {/* Map Header */}
       <View style={styles.mapHeader}>
-        <Text style={styles.mapTitle}>SECTOR ALPHA: ELYSIUM RIFT</Text>
-        <Text style={styles.floorSub}>Waypoint Level {floor} of 15</Text>
+        <Text style={styles.mapTitle}>Crimson Spire</Text>
+        <Text style={styles.floorSub}>Floor {floor} of 15</Text>
       </View>
 
       {/* Scrollable Waypoints */}
@@ -84,12 +73,14 @@ export const SpireMapScreen: React.FC<Props> = ({
 
           return (
             <View key={'floor_' + rowFloor} style={styles.floorRow}>
-              {/* Waypoint Floor Badge */}
+              {/* Floor Badge */}
               <View style={[styles.floorNumBadge, isCurrentFloor && styles.floorNumBadgeActive]}>
-                <Text style={styles.floorNumText}>W{rowFloor}</Text>
+                <Text style={[styles.floorNumText, isCurrentFloor && { color: '#F0F6FC' }]}>
+                  F{rowFloor}
+                </Text>
               </View>
 
-              {/* Waypoint Nodes */}
+              {/* Floor Nodes */}
               <View style={styles.nodesRow}>
                 {floorRow.map(node => {
                   const isCurrent = runState.currentNodeId === node.id;
@@ -128,9 +119,12 @@ export const SpireMapScreen: React.FC<Props> = ({
 
       {/* Bottom Hint */}
       <View style={styles.bottomBar}>
-        <Text style={styles.bottomHint}>
-          ⚡ Tap an active beacon to initiate waypoint jump
-        </Text>
+        <View style={styles.bottomHintRow}>
+          <GlyphIcon name="spire" size={12} color="#D4A359" />
+          <Text style={styles.bottomHint}>
+            Select an illuminated floor node to advance
+          </Text>
+        </View>
       </View>
     </View>
   );
@@ -139,64 +133,69 @@ export const SpireMapScreen: React.FC<Props> = ({
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#070A13',
+    backgroundColor: '#090D16',
   },
   topHud: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    backgroundColor: '#0F172A',
+    backgroundColor: '#0D1117',
     paddingHorizontal: 16,
     paddingVertical: 10,
     borderBottomWidth: 1,
-    borderBottomColor: '#1E293B',
+    borderBottomColor: '#21262D',
   },
   hudStat: {
     flexDirection: 'row',
     alignItems: 'center',
   },
   hudEmoji: {
-    fontSize: 14,
-    marginRight: 4,
+    marginRight: 5,
   },
   hudValue: {
-    color: '#F8FAFC',
+    color: '#F0F6FC',
     fontSize: 12,
-    fontWeight: '800',
+    fontWeight: '700',
   },
   hudBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#1E293B',
+    backgroundColor: '#161B22',
     paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 8,
+    paddingVertical: 6,
+    minHeight: 36,
+    borderRadius: 6,
     borderWidth: 1,
-    borderColor: '#00F0FF',
+    borderColor: '#30363D',
   },
   surrenderBtn: {
-    padding: 4,
+    padding: 8,
+    minWidth: 36,
+    minHeight: 36,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-  surrenderText: {
-    fontSize: 16,
+  bottomHintRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
   },
   mapHeader: {
     alignItems: 'center',
     paddingVertical: 10,
     borderBottomWidth: 1,
-    borderBottomColor: '#1E293B',
-    backgroundColor: 'rgba(15, 23, 42, 0.6)',
+    borderBottomColor: '#21262D',
+    backgroundColor: '#0D1117',
   },
   mapTitle: {
-    color: '#00F0FF',
-    fontSize: 13,
-    fontWeight: '900',
-    letterSpacing: 1.5,
+    color: '#F0F6FC',
+    fontSize: 15,
+    fontWeight: '800',
   },
   floorSub: {
-    color: '#94A3B8',
-    fontSize: 10,
-    fontWeight: '700',
+    color: '#8B949E',
+    fontSize: 11,
+    fontWeight: '600',
     marginTop: 2,
   },
   mapScroll: {
@@ -213,20 +212,20 @@ const styles = StyleSheet.create({
     width: 36,
     height: 26,
     borderRadius: 6,
-    backgroundColor: '#0F172A',
+    backgroundColor: '#0D1117',
     justifyContent: 'center',
     alignItems: 'center',
     borderWidth: 1,
-    borderColor: '#1E293B',
+    borderColor: '#21262D',
   },
   floorNumBadgeActive: {
-    borderColor: '#00F0FF',
-    backgroundColor: '#0369A1',
+    borderColor: '#C83E4D',
+    backgroundColor: 'rgba(200, 62, 77, 0.25)',
   },
   floorNumText: {
-    color: '#94A3B8',
+    color: '#8B949E',
     fontSize: 10,
-    fontWeight: '800',
+    fontWeight: '700',
   },
   nodesRow: {
     flex: 1,
@@ -237,10 +236,10 @@ const styles = StyleSheet.create({
   nodeBtn: {
     width: 70,
     height: 62,
-    borderRadius: 12,
-    backgroundColor: '#0F172A',
+    borderRadius: 10,
+    backgroundColor: '#161B22',
     borderWidth: 1,
-    borderColor: '#1E293B',
+    borderColor: '#30363D',
     justifyContent: 'center',
     alignItems: 'center',
     padding: 2,
@@ -249,48 +248,41 @@ const styles = StyleSheet.create({
     opacity: 0.35,
   },
   nodeCurrent: {
-    borderColor: '#F59E0B',
-    backgroundColor: 'rgba(245, 158, 11, 0.15)',
-    borderWidth: 2,
+    borderColor: '#C83E4D',
+    backgroundColor: 'rgba(200, 62, 77, 0.16)',
+    borderWidth: 1.5,
   },
   nodeAccessible: {
-    borderColor: '#00F0FF',
-    borderWidth: 2,
-    backgroundColor: 'rgba(0, 240, 255, 0.12)',
-    elevation: 6,
-    shadowColor: '#00F0FF',
-    shadowOpacity: 0.6,
-    shadowRadius: 8,
-  },
-  nodeIcon: {
-    fontSize: 20,
-    marginBottom: 2,
+    borderColor: '#D4A359',
+    borderWidth: 1.5,
+    backgroundColor: 'rgba(212, 163, 89, 0.14)',
   },
   nodeLabel: {
-    color: '#F8FAFC',
-    fontSize: 8,
-    fontWeight: '700',
+    color: '#F0F6FC',
+    fontSize: 9.5,
+    fontWeight: '600',
     textAlign: 'center',
+    marginTop: 2,
   },
   pulseIndicator: {
     position: 'absolute',
-    top: 3,
-    right: 3,
-    width: 7,
-    height: 7,
-    borderRadius: 3.5,
-    backgroundColor: '#00F0FF',
+    top: 4,
+    right: 4,
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: '#D4A359',
   },
   bottomBar: {
-    backgroundColor: '#0F172A',
+    backgroundColor: '#0D1117',
     paddingVertical: 10,
     alignItems: 'center',
     borderTopWidth: 1,
-    borderTopColor: '#1E293B',
+    borderTopColor: '#21262D',
   },
   bottomHint: {
-    color: '#00F0FF',
-    fontSize: 10,
-    fontWeight: '700',
+    color: '#8B949E',
+    fontSize: 11,
+    fontWeight: '600',
   },
 });

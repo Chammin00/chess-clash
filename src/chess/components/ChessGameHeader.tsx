@@ -1,8 +1,9 @@
 import React from 'react';
 import { StyleSheet, View, Text } from 'react-native';
 import { ChessPiece, PlayerColor, ThemeConfig } from '../types';
-import { getTierColor, getTierIcon } from '../services/chessMMRService';
+import { getKingdomGlyph } from '../themes';
 import { VectorPiece } from './VectorPiece';
+import { GlyphIcon } from '../../components/GlyphIcon';
 
 interface ChessGameHeaderProps {
   theme: ThemeConfig;
@@ -60,7 +61,11 @@ export const ChessGameHeader: React.FC<ChessGameHeaderProps> = ({
         ]}
       >
         <View style={styles.avatarBox}>
-          <Text style={styles.avatarEmoji}>{opponentAvatar}</Text>
+          <GlyphIcon
+            name={getKingdomGlyph(theme.id)}
+            size={18}
+            color={theme.highlightColor || theme.primaryColor}
+          />
         </View>
         <View style={styles.infoCol}>
           <View style={styles.nameRow}>
@@ -111,7 +116,7 @@ export const ChessGameHeader: React.FC<ChessGameHeaderProps> = ({
         ]}
       >
         <View style={styles.avatarBox}>
-          <Text style={styles.avatarEmoji}>{playerAvatar}</Text>
+          <GlyphIcon name="crown" size={18} color="#D4A359" />
         </View>
         <View style={styles.infoCol}>
           <View style={styles.nameRow}>

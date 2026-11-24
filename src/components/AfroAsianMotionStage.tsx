@@ -23,6 +23,10 @@ import Svg, {
 import { SpireEnemy, SpireHero, FloatingText, StatusEffect } from '../types/spire';
 import { SpireCombatEngine } from '../services/spireCombatEngine';
 import { getStatusMetadata } from './EnemyView';
+import { WarriorArchetypeId } from '../data/afroAsianWarriors';
+import { DARK_PAGODA_ARENA_BG, WARRIOR_PORTRAIT_SOURCES } from '../data/assetRegistry';
+
+const USE_NATIVE_DRIVER = Platform.OS !== 'web';
 
 export type MotionActionType =
   | 'idle'
@@ -414,12 +418,12 @@ export const AfroAsianMotionStage: React.FC<Props> = ({
           Animated.timing(stageZoom, {
             toValue: 1.12,
             duration: 180,
-            useNativeDriver: true,
+            useNativeDriver: USE_NATIVE_DRIVER,
           }),
           Animated.timing(stageZoom, {
             toValue: 1,
             duration: 320,
-            useNativeDriver: true,
+            useNativeDriver: USE_NATIVE_DRIVER,
           }),
         ]),
         Animated.sequence([
@@ -428,51 +432,51 @@ export const AfroAsianMotionStage: React.FC<Props> = ({
               toValue: 135,
               duration: 170,
               easing: Easing.out(Easing.cubic),
-              useNativeDriver: true,
+              useNativeDriver: USE_NATIVE_DRIVER,
             }),
             Animated.timing(heroLeapY, {
               toValue: -34,
               duration: 110,
-              useNativeDriver: true,
+              useNativeDriver: USE_NATIVE_DRIVER,
             }),
             Animated.timing(heroScale, {
               toValue: 1.22,
               duration: 170,
-              useNativeDriver: true,
+              useNativeDriver: USE_NATIVE_DRIVER,
             }),
           ]),
           Animated.timing(heroLeapY, {
             toValue: 0,
             duration: 90,
-            useNativeDriver: true,
+            useNativeDriver: USE_NATIVE_DRIVER,
           }),
           Animated.delay(140),
           Animated.parallel([
             Animated.spring(heroDashX, {
               toValue: 0,
               friction: 6,
-              useNativeDriver: true,
+              useNativeDriver: USE_NATIVE_DRIVER,
             }),
             Animated.spring(heroScale, {
               toValue: 1,
               friction: 6,
-              useNativeDriver: true,
+              useNativeDriver: USE_NATIVE_DRIVER,
             }),
           ]),
         ]),
         Animated.sequence([
           Animated.delay(140),
           Animated.parallel([
-            Animated.timing(slashOpacity, { toValue: 1, duration: 50, useNativeDriver: true }),
-            Animated.spring(slashScale, { toValue: 1.35, friction: 5, useNativeDriver: true }),
+            Animated.timing(slashOpacity, { toValue: 1, duration: 50, useNativeDriver: USE_NATIVE_DRIVER }),
+            Animated.spring(slashScale, { toValue: 1.35, friction: 5, useNativeDriver: USE_NATIVE_DRIVER }),
             Animated.sequence([
-              Animated.timing(enemyShakeX, { toValue: 18, duration: 45, useNativeDriver: true }),
-              Animated.timing(enemyShakeX, { toValue: -14, duration: 45, useNativeDriver: true }),
-              Animated.timing(enemyShakeX, { toValue: 10, duration: 45, useNativeDriver: true }),
-              Animated.timing(enemyShakeX, { toValue: 0, duration: 45, useNativeDriver: true }),
+              Animated.timing(enemyShakeX, { toValue: 18, duration: 45, useNativeDriver: USE_NATIVE_DRIVER }),
+              Animated.timing(enemyShakeX, { toValue: -14, duration: 45, useNativeDriver: USE_NATIVE_DRIVER }),
+              Animated.timing(enemyShakeX, { toValue: 10, duration: 45, useNativeDriver: USE_NATIVE_DRIVER }),
+              Animated.timing(enemyShakeX, { toValue: 0, duration: 45, useNativeDriver: USE_NATIVE_DRIVER }),
             ]),
           ]),
-          Animated.timing(slashOpacity, { toValue: 0, duration: 220, useNativeDriver: true }),
+          Animated.timing(slashOpacity, { toValue: 0, duration: 220, useNativeDriver: USE_NATIVE_DRIVER }),
         ]),
       ]).start(() => {
         setActiveMotionType('idle');
@@ -494,34 +498,34 @@ export const AfroAsianMotionStage: React.FC<Props> = ({
 
       Animated.sequence([
         Animated.parallel([
-          Animated.timing(stageZoom, { toValue: 1.09, duration: 140, useNativeDriver: true }),
-          Animated.timing(heroDashX, { toValue: 145, duration: 130, useNativeDriver: true }),
-          Animated.timing(slashOpacity, { toValue: 1, duration: 60, useNativeDriver: true }),
-          Animated.timing(slashScale, { toValue: 1.45, duration: 180, useNativeDriver: true }),
+          Animated.timing(stageZoom, { toValue: 1.09, duration: 140, useNativeDriver: USE_NATIVE_DRIVER }),
+          Animated.timing(heroDashX, { toValue: 145, duration: 130, useNativeDriver: USE_NATIVE_DRIVER }),
+          Animated.timing(slashOpacity, { toValue: 1, duration: 60, useNativeDriver: USE_NATIVE_DRIVER }),
+          Animated.timing(slashScale, { toValue: 1.45, duration: 180, useNativeDriver: USE_NATIVE_DRIVER }),
         ]),
         // Rapid multi-angle zig-zag strikes around target
         Animated.sequence([
           Animated.parallel([
-            Animated.timing(heroLeapY, { toValue: -26, duration: 75, useNativeDriver: true }),
-            Animated.timing(enemyShakeX, { toValue: 14, duration: 75, useNativeDriver: true }),
+            Animated.timing(heroLeapY, { toValue: -26, duration: 75, useNativeDriver: USE_NATIVE_DRIVER }),
+            Animated.timing(enemyShakeX, { toValue: 14, duration: 75, useNativeDriver: USE_NATIVE_DRIVER }),
           ]),
           Animated.parallel([
-            Animated.timing(heroLeapY, { toValue: 12, duration: 75, useNativeDriver: true }),
-            Animated.timing(enemyShakeX, { toValue: -14, duration: 75, useNativeDriver: true }),
+            Animated.timing(heroLeapY, { toValue: 12, duration: 75, useNativeDriver: USE_NATIVE_DRIVER }),
+            Animated.timing(enemyShakeX, { toValue: -14, duration: 75, useNativeDriver: USE_NATIVE_DRIVER }),
           ]),
           Animated.parallel([
-            Animated.timing(heroLeapY, { toValue: -18, duration: 75, useNativeDriver: true }),
-            Animated.timing(enemyShakeX, { toValue: 16, duration: 75, useNativeDriver: true }),
+            Animated.timing(heroLeapY, { toValue: -18, duration: 75, useNativeDriver: USE_NATIVE_DRIVER }),
+            Animated.timing(enemyShakeX, { toValue: 16, duration: 75, useNativeDriver: USE_NATIVE_DRIVER }),
           ]),
           Animated.parallel([
-            Animated.timing(heroLeapY, { toValue: 0, duration: 75, useNativeDriver: true }),
-            Animated.timing(enemyShakeX, { toValue: 0, duration: 75, useNativeDriver: true }),
+            Animated.timing(heroLeapY, { toValue: 0, duration: 75, useNativeDriver: USE_NATIVE_DRIVER }),
+            Animated.timing(enemyShakeX, { toValue: 0, duration: 75, useNativeDriver: USE_NATIVE_DRIVER }),
           ]),
         ]),
         Animated.parallel([
-          Animated.spring(heroDashX, { toValue: 0, friction: 6, useNativeDriver: true }),
-          Animated.timing(stageZoom, { toValue: 1, duration: 200, useNativeDriver: true }),
-          Animated.timing(slashOpacity, { toValue: 0, duration: 180, useNativeDriver: true }),
+          Animated.spring(heroDashX, { toValue: 0, friction: 6, useNativeDriver: USE_NATIVE_DRIVER }),
+          Animated.timing(stageZoom, { toValue: 1, duration: 200, useNativeDriver: USE_NATIVE_DRIVER }),
+          Animated.timing(slashOpacity, { toValue: 0, duration: 180, useNativeDriver: USE_NATIVE_DRIVER }),
         ]),
       ]).start(() => {
         clearInterval(hitInterval);
@@ -533,33 +537,33 @@ export const AfroAsianMotionStage: React.FC<Props> = ({
       setHitCountBadge(2);
       Animated.sequence([
         Animated.parallel([
-          Animated.timing(stageZoom, { toValue: 1.15, duration: 120, useNativeDriver: true }),
+          Animated.timing(stageZoom, { toValue: 1.15, duration: 120, useNativeDriver: USE_NATIVE_DRIVER }),
           Animated.timing(heroDashX, {
             toValue: 162,
             duration: 110,
             easing: Easing.out(Easing.exp),
-            useNativeDriver: true,
+            useNativeDriver: USE_NATIVE_DRIVER,
           }),
-          Animated.timing(heroScale, { toValue: 1.28, duration: 110, useNativeDriver: true }),
-          Animated.timing(slashOpacity, { toValue: 1, duration: 60, useNativeDriver: true }),
-          Animated.timing(slashScale, { toValue: 1.5, duration: 140, useNativeDriver: true }),
+          Animated.timing(heroScale, { toValue: 1.28, duration: 110, useNativeDriver: USE_NATIVE_DRIVER }),
+          Animated.timing(slashOpacity, { toValue: 1, duration: 60, useNativeDriver: USE_NATIVE_DRIVER }),
+          Animated.timing(slashScale, { toValue: 1.5, duration: 140, useNativeDriver: USE_NATIVE_DRIVER }),
         ]),
         Animated.parallel([
           Animated.sequence([
-            Animated.timing(enemyHitScale, { toValue: 0.84, duration: 65, useNativeDriver: true }),
-            Animated.spring(enemyHitScale, { toValue: 1, friction: 4, useNativeDriver: true }),
+            Animated.timing(enemyHitScale, { toValue: 0.84, duration: 65, useNativeDriver: USE_NATIVE_DRIVER }),
+            Animated.spring(enemyHitScale, { toValue: 1, friction: 4, useNativeDriver: USE_NATIVE_DRIVER }),
           ]),
           Animated.sequence([
-            Animated.timing(enemyShakeX, { toValue: 26, duration: 60, useNativeDriver: true }),
-            Animated.timing(enemyShakeX, { toValue: -12, duration: 60, useNativeDriver: true }),
-            Animated.timing(enemyShakeX, { toValue: 0, duration: 60, useNativeDriver: true }),
+            Animated.timing(enemyShakeX, { toValue: 26, duration: 60, useNativeDriver: USE_NATIVE_DRIVER }),
+            Animated.timing(enemyShakeX, { toValue: -12, duration: 60, useNativeDriver: USE_NATIVE_DRIVER }),
+            Animated.timing(enemyShakeX, { toValue: 0, duration: 60, useNativeDriver: USE_NATIVE_DRIVER }),
           ]),
         ]),
         Animated.parallel([
-          Animated.spring(heroDashX, { toValue: 0, friction: 6, useNativeDriver: true }),
-          Animated.spring(heroScale, { toValue: 1, friction: 6, useNativeDriver: true }),
-          Animated.timing(stageZoom, { toValue: 1, duration: 220, useNativeDriver: true }),
-          Animated.timing(slashOpacity, { toValue: 0, duration: 180, useNativeDriver: true }),
+          Animated.spring(heroDashX, { toValue: 0, friction: 6, useNativeDriver: USE_NATIVE_DRIVER }),
+          Animated.spring(heroScale, { toValue: 1, friction: 6, useNativeDriver: USE_NATIVE_DRIVER }),
+          Animated.timing(stageZoom, { toValue: 1, duration: 220, useNativeDriver: USE_NATIVE_DRIVER }),
+          Animated.timing(slashOpacity, { toValue: 0, duration: 180, useNativeDriver: USE_NATIVE_DRIVER }),
         ]),
       ]).start(() => {
         setActiveMotionType('idle');
@@ -568,8 +572,8 @@ export const AfroAsianMotionStage: React.FC<Props> = ({
     } else {
       // Ward Stance / Spirit Surge / Enemy Strike
       Animated.sequence([
-        Animated.timing(heroScale, { toValue: 1.12, duration: 140, useNativeDriver: true }),
-        Animated.spring(heroScale, { toValue: 1, friction: 5, useNativeDriver: true }),
+        Animated.timing(heroScale, { toValue: 1.12, duration: 140, useNativeDriver: USE_NATIVE_DRIVER }),
+        Animated.spring(heroScale, { toValue: 1, friction: 5, useNativeDriver: USE_NATIVE_DRIVER }),
       ]).start(() => {
         setActiveMotionType('idle');
         setTimeout(() => setComboBanner(null), 450);
@@ -599,13 +603,11 @@ export const AfroAsianMotionStage: React.FC<Props> = ({
     <Animated.View style={[styles.stageWrapper, { transform: [{ scale: stageZoom }] }]}>
       {/* Dark Eclipse Pagoda World Backdrop */}
       <View style={styles.backdropLayer} pointerEvents="none">
-        {Platform.OS === 'web' && (
-          <Image
-            source={{ uri: '/assets/warriors/dark_pagoda_arena.png' }}
-            style={styles.backdropImage}
-            resizeMode="cover"
-          />
-        )}
+        <Image
+          source={DARK_PAGODA_ARENA_BG}
+          style={styles.backdropImage}
+          resizeMode="cover"
+        />
         <Svg width="100%" height="100%" viewBox="0 0 800 320" preserveAspectRatio="xMidYMid slice">
           <Defs>
             <LinearGradient id="skyGrad" x1="0" y1="0" x2="0" y2="1">
@@ -665,12 +667,16 @@ export const AfroAsianMotionStage: React.FC<Props> = ({
               },
             ]}
           >
-            {/* Optional High-Res Portrait Vignette Badge + Full Articulated Rig */}
-            {portraitUri && Platform.OS === 'web' ? (
-              <View style={styles.portraitAvatarBadge}>
-                <Image source={{ uri: portraitUri }} style={styles.portraitAvatarImg} />
-              </View>
-            ) : null}
+            {/* High-Res Portrait Vignette Badge + Full Articulated Rig */}
+            <View style={styles.portraitAvatarBadge}>
+              <Image
+                source={
+                  WARRIOR_PORTRAIT_SOURCES[warriorId as WarriorArchetypeId] ||
+                  WARRIOR_PORTRAIT_SOURCES.odachi_vanguard
+                }
+                style={styles.portraitAvatarImg}
+              />
+            </View>
             <AfroAsianFighterRigSvg
               warriorId={warriorId}
               motionType={activeMotionType}

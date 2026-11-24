@@ -6,7 +6,7 @@ import {
   TouchableOpacity,
   ScrollView,
   Image,
-  Platform,
+  useWindowDimensions,
 } from 'react-native';
 import { RankBadge } from '../components/RankBadge';
 import { PlayerProfile } from '../types/mmr';
@@ -15,13 +15,17 @@ import { GameStudioEngine } from '../services/gameStudioEngine';
 import {
   AFRO_ASIAN_WARRIORS,
   WarriorProfile,
-  WarriorArchetypeId,
-  generateRandomWarriorName,
 } from '../data/afroAsianWarriors';
 import {
   AfroAsianFighterRigSvg,
   MotionActionType,
 } from '../components/AfroAsianMotionStage';
+import {
+  DARK_PAGODA_ARENA_BG,
+  WARRIOR_PORTRAIT_SOURCES,
+} from '../data/assetRegistry';
+import { GlyphIcon, GlyphName } from '../components/GlyphIcon';
+import { TactilePressable } from '../components/TactilePressable';
 
 interface Props {
   profile: PlayerProfile;
@@ -30,6 +34,7 @@ interface Props {
   onSelectWarrior: (warrior: WarriorProfile) => void;
   onRandomizeName: () => void;
   onStartSpireRun: () => void;
+  onOpenChess: () => void;
   onFindMatch: () => void;
   onOpenDeck: () => void;
   onOpenLeaderboard: () => void;
@@ -39,12 +44,14 @@ interface Props {
   onOpenTurboType: () => void;
 }
 
-const WARRIOR_PORTRAIT_MAP: Record<WarriorArchetypeId, string> = {
-  odachi_vanguard: '/assets/warriors/warrior_odachi.png',
-  kodachi_phantom: '/assets/warriors/warrior_kodachi.png',
-  nunchaku_dragon: '/assets/warriors/warrior_nunchaku.png',
-  kusarigama_mystic: '/assets/warriors/warrior_kusarigama.png',
-};
+interface ArcadeGameEntry {
+  id: string;
+  title: string;
+  subtitle: string;
+  icon: GlyphName;
+  accent: string;
+  onLaunch: () => void;
+}
 
 export const LobbyScreen: React.FC<Props> = ({
   profile,
@@ -53,6 +60,7 @@ export const LobbyScreen: React.FC<Props> = ({
   onSelectWarrior,
   onRandomizeName,
   onStartSpireRun,
+  onOpenChess,
   onFindMatch,
   onOpenDeck,
   onOpenLeaderboard,
@@ -61,17 +69,20 @@ export const LobbyScreen: React.FC<Props> = ({
   onOpenGwent,
   onOpenTurboType,
 }) => {
+  const { width } = useWindowDimensions();
+  const isCompact = width < 768;
+  const isDesktopGrid = width >= 900;
+
   const [previewMotion, setPreviewMotion] = useState<MotionActionType>('idle');
   const [activeMotionLabel, setActiveMotionLabel] = useState<string>(
     selectedWarrior.motions.single_hit.name
   );
-  const [sfxOn, setSfxOn] = useState(GameStudioEngine.isSfxEnabled());
-  const [jukeboxOn, setJukeboxOn] = useState(GameStudioEngine.isJukeboxPlaying());
+  const [hapticsOn, setHapticsOn] = useState(GameStudioEngine.isHapticsEnabled());
 
   const triggerPreviewMotion = (type: 'single_hit' | 'multi_hit' | 'close_quarters') => {
     setPreviewMotion(type);
     const spec = selectedWarrior.motions[type];
-    setActiveMotionLabel(`${spec.callout} — ${spec.name}`);
+    setActiveMotionLabel(`${spec.name} · ${spec.callout}`);
     if (type === 'single_hit') GameStudioEngine.playSfx('heavy_strike');
     else if (type === 'multi_hit') GameStudioEngine.playSfx('card_strike');
     else GameStudioEngine.playSfx('enemy_attack');
@@ -83,80 +94,168 @@ export const LobbyScreen: React.FC<Props> = ({
 
   const progress = MmrEngine.getProgressToNextTier(profile.mmr);
 
+  const arcadeGames: ArcadeGameEntry[] = [
+    {
+      id: 'spire',
+      title: 'Crimson Spire',
+      subtitle: 'Pagoda deckbuilder · 15 floors',
+      icon: 'spire',
+      accent: '#C83E4D',
+      onLaunch: () => {
+        GameStudioEngine.playSfx('power_surge');
+        onStartSpireRun();
+      },
+    },
+    {
+      id: 'chess',
+      title: 'Ten Kingdoms',
+      subtitle: 'Ranked & campaign chess',
+      icon: 'chess',
+      accent: '#58A6FF',
+      onLaunch: () => {
+        GameStudioEngine.playSfx('button_click');
+        onOpenChess();
+      },
+    },
+    {
+      id: 'gwent',
+      title: 'Iron Gwent',
+      subtitle: 'Three-row tavern tactics',
+      icon: 'gwent',
+      accent: '#D4A359',
+      onLaunch: () => {
+        GameStudioEngine.playSfx('power_surge');
+        onOpenGwent();
+      },
+    },
+    {
+      id: 'duel',
+      title: 'Rift Duel',
+      subtitle: '1v1 ranked mana battler',
+      icon: 'duel',
+      accent: '#A371F7',
+      onLaunch: () => {
+        GameStudioEngine.playSfx('button_click');
+        onFindMatch();
+      },
+    },
+    {
+      id: 'turbo',
+      title: 'TurboType',
+      subtitle: 'Three-lane typing racer',
+      icon: 'turbo',
+      accent: '#3FB950',
+      onLaunch: () => {
+        GameStudioEngine.playSfx('button_click');
+        onOpenTurboType();
+      },
+    },
+  ];
+
   return (
     <View style={styles.screen}>
-      {/* Background Dark Pagoda Eclipse Art */}
-      {Platform.OS === 'web' && (
-        <Image
-          source={{ uri: '/assets/warriors/dark_pagoda_arena.png' }}
-          style={styles.bgBackdrop}
-          resizeMode="cover"
-        />
-      )}
+      {/* Background Dark Pagoda Art */}
+      <Image
+        source={DARK_PAGODA_ARENA_BG}
+        style={styles.bgBackdrop}
+        resizeMode="cover"
+      />
       <View style={styles.darkVignette} pointerEvents="none" />
 
-      {/* NARAKA: BLADEPOINT STYLE TOP NAVIGATION BAR */}
-      <View style={styles.narakaTopNav}>
+      {/* Top Console Header */}
+      <View style={styles.topNavBar}>
         <View style={styles.brandBlock}>
-          <Text style={styles.brandKagura}>KAGURA: ECLIPSE OF THE CRIMSON SPIRE</Text>
-          <Text style={styles.brandSub}>AFRO-ASIAN DARK FANTASY MOTION DECKBUILDER</Text>
+          <Text style={styles.brandTitle}>Rift Citadel</Text>
+          <Text style={styles.brandSub}>{profile.name}</Text>
         </View>
 
-        <View style={styles.navTabsRow}>
-          <View style={[styles.navTab, styles.navTabActive]}>
-            <Text style={styles.navTabTextActive}>HEROES</Text>
-          </View>
+        <View style={[styles.navTabsRow, isCompact && styles.navTabsRowCompact]}>
           <TouchableOpacity style={styles.navTab} onPress={onOpenDeck}>
-            <Text style={styles.navTabText}>SCROLLS</Text>
-          </TouchableOpacity>
-          <TouchableOpacity style={styles.navTab} onPress={onFindMatch}>
-            <Text style={styles.navTabText}>DUEL ARENA</Text>
-          </TouchableOpacity>
-          <TouchableOpacity style={[styles.navTab, { borderColor: '#F59E0B' }]} onPress={onOpenGwent}>
-            <Text style={[styles.navTabText, { color: '#FCD34D' }]}>GWENT</Text>
-          </TouchableOpacity>
-          <TouchableOpacity style={[styles.navTab, { borderColor: '#22C55E' }]} onPress={onOpenTurboType}>
-            <Text style={[styles.navTabText, { color: '#86EFAC' }]}>🏎️ TURBO TYPE</Text>
+            <Text style={styles.navTabText}>Deck</Text>
           </TouchableOpacity>
           <TouchableOpacity style={styles.navTab} onPress={onOpenLeaderboard}>
-            <Text style={styles.navTabText}>RANKS</Text>
+            <Text style={styles.navTabText}>Ranks</Text>
           </TouchableOpacity>
           <TouchableOpacity style={styles.navTab} onPress={onOpenBattlePass}>
-            <Text style={styles.navTabText}>TENACITY PASS</Text>
+            <Text style={styles.navTabText}>Pass</Text>
           </TouchableOpacity>
           <TouchableOpacity style={styles.navTab} onPress={onOpenShop}>
-            <Text style={styles.navTabText}>SHRINE SHOP</Text>
+            <Text style={styles.navTabText}>Shop</Text>
           </TouchableOpacity>
         </View>
 
         <View style={styles.currencyCluster}>
           <TouchableOpacity
-            style={[styles.audioPill, jukeboxOn && styles.audioPillActive]}
-            onPress={() => setJukeboxOn(GameStudioEngine.toggleJukebox())}
+            style={[styles.hapticPill, hapticsOn && styles.hapticPillActive]}
+            onPress={() => setHapticsOn(GameStudioEngine.toggleHaptics())}
           >
-            <Text style={styles.audioPillText}>{jukeboxOn ? '🎵 BGM ON' : '🎹 BGM'}</Text>
-          </TouchableOpacity>
-          <TouchableOpacity
-            style={[styles.audioPill, sfxOn && styles.audioPillActive]}
-            onPress={() => setSfxOn(GameStudioEngine.toggleSfx())}
-          >
-            <Text style={styles.audioPillText}>{sfxOn ? '🔊 SFX' : '🔇 SFX'}</Text>
+            <GlyphIcon name="haptics" size={13} color={hapticsOn ? '#3FB950' : '#8B949E'} />
+            <Text style={[styles.hapticPillText, !hapticsOn && { color: '#8B949E' }]}>
+              Haptics
+            </Text>
           </TouchableOpacity>
           <View style={styles.currencyPill}>
-            <Text style={styles.curText}>🪙 {profile.gold}</Text>
+            <GlyphIcon name="gold" size={12} color="#D4A359" />
+            <Text style={styles.curText}>{profile.gold}</Text>
           </View>
           <View style={styles.currencyPill}>
-            <Text style={styles.curText}>💎 {profile.gems}</Text>
+            <GlyphIcon name="gem" size={12} color="#58A6FF" />
+            <Text style={[styles.curText, { color: '#58A6FF' }]}>{profile.gems}</Text>
           </View>
         </View>
       </View>
 
-      {/* MAIN 3-COLUMN NARAKA / TEKKEN 8 HERO CHAMBER */}
       <ScrollView contentContainerStyle={styles.chamberContent} showsVerticalScrollIndicator={false}>
-        <View style={styles.chamberGrid}>
-          {/* LEFT COLUMN: 4 AFRO-ASIAN WARRIOR ROSTER + RANDOM NAME GENERATOR */}
-          <View style={styles.leftRosterCol}>
-            <Text style={styles.sectionHeader}>SELECT WARRIOR (4 CLASSES)</Text>
+        {/* 5-Game Launcher */}
+        <View style={styles.arcadeSection}>
+          <View style={styles.arcadeHeaderRow}>
+            <Text style={styles.gamesHeading}>Games</Text>
+          </View>
+
+          <View style={[styles.arcadeGrid, isDesktopGrid && styles.arcadeGridDesktop]}>
+            {arcadeGames.map((game, index) => (
+              <TactilePressable
+                key={game.id}
+                onPress={game.onLaunch}
+                containerStyle={
+                  isDesktopGrid
+                    ? styles.arcadeCardWrapDesktop
+                    : index === 0
+                    ? styles.arcadeCardWrapFeaturedMobile
+                    : styles.arcadeCardWrapMobile
+                }
+                style={styles.arcadeCard}
+              >
+                <View
+                  style={[
+                    styles.arcadeIconBox,
+                    {
+                      backgroundColor: `${game.accent}18`,
+                      borderColor: `${game.accent}44`,
+                    },
+                  ]}
+                >
+                  <GlyphIcon name={game.icon} size={17} color={game.accent} />
+                </View>
+                <View style={styles.arcadeCardBody}>
+                  <Text style={styles.arcadeCardTitle} numberOfLines={1}>
+                    {game.title}
+                  </Text>
+                  <Text style={styles.arcadeCardSub} numberOfLines={1}>
+                    {game.subtitle}
+                  </Text>
+                </View>
+                <Text style={[styles.arcadeLaunchLabel, { color: game.accent }]}>Play</Text>
+              </TactilePressable>
+            ))}
+          </View>
+        </View>
+
+        {/* Warrior Showcase & Crimson Spire Prep */}
+        <View style={[styles.chamberGrid, isCompact && styles.chamberGridCompact]}>
+          {/* Left Column: Warrior Roster */}
+          <View style={[styles.leftRosterCol, isCompact && styles.fullWidthCol]}>
+            <Text style={styles.sectionHeader}>Active Warrior</Text>
 
             {AFRO_ASIAN_WARRIORS.map(w => {
               const isSelected = w.id === selectedWarrior.id;
@@ -173,23 +272,21 @@ export const LobbyScreen: React.FC<Props> = ({
                     styles.rosterCard,
                     isSelected && {
                       borderColor: w.primaryColor,
-                      backgroundColor: 'rgba(24, 12, 28, 0.95)',
+                      backgroundColor: '#161B22',
                     },
                   ]}
                 >
-                  {Platform.OS === 'web' && (
-                    <Image
-                      source={{ uri: WARRIOR_PORTRAIT_MAP[w.id] }}
-                      style={[
-                        styles.rosterThumb,
-                        isSelected && { borderColor: w.primaryColor },
-                      ]}
-                    />
-                  )}
+                  <Image
+                    source={WARRIOR_PORTRAIT_SOURCES[w.id]}
+                    style={[
+                      styles.rosterThumb,
+                      isSelected && { borderColor: w.primaryColor },
+                    ]}
+                  />
                   <View style={styles.rosterTextCol}>
                     <Text
                       numberOfLines={1}
-                      style={[styles.rosterName, isSelected && { color: '#FFF' }]}
+                      style={[styles.rosterName, isSelected && { color: '#F0F6FC' }]}
                     >
                       {isSelected ? customWarriorName : w.name}
                     </Text>
@@ -197,14 +294,13 @@ export const LobbyScreen: React.FC<Props> = ({
                       {w.weaponName}
                     </Text>
                     <Text numberOfLines={1} style={styles.rosterStyle}>
-                      {w.hp} VIT • {w.starterRelic.name}
+                      {w.hp} VIT · {w.starterRelic.name}
                     </Text>
                   </View>
                 </TouchableOpacity>
               );
             })}
 
-            {/* Random Afro-Asian Warrior Name Generator Button */}
             <TouchableOpacity
               style={styles.randomizeBtn}
               onPress={() => {
@@ -212,15 +308,15 @@ export const LobbyScreen: React.FC<Props> = ({
                 onRandomizeName();
               }}
             >
-              <Text style={styles.randomizeBtnText}>🎲 GENERATE AFRO-ASIAN NAME</Text>
+              <GlyphIcon name="dice" size={14} color="#D4A359" />
+              <Text style={styles.randomizeBtnText}>Roll Name</Text>
             </TouchableOpacity>
 
-            {/* MMR Rank Badge Plate */}
             <View style={styles.mmrMiniCard}>
               <View style={styles.mmrMiniHeader}>
                 <View>
-                  <Text style={styles.mmrMiniLabel}>ASCENSION MMR</Text>
-                  <Text style={styles.mmrMiniVal}>{profile.mmr} RATING</Text>
+                  <Text style={styles.mmrMiniLabel}>Rating</Text>
+                  <Text style={styles.mmrMiniVal}>{profile.mmr} MMR</Text>
                 </View>
                 <RankBadge mmr={profile.mmr} size="small" />
               </View>
@@ -230,65 +326,62 @@ export const LobbyScreen: React.FC<Props> = ({
             </View>
           </View>
 
-          {/* CENTER COLUMN: 3D-STYLE HERO SHOWCASE & LIVE MOTION ANIMATION TESTER */}
-          <View style={styles.centerShowcaseCol}>
+          {/* Center Column: Hero Showcase & Stance Drills */}
+          <View style={[styles.centerShowcaseCol, isCompact && styles.fullWidthCol]}>
             <View
               style={[
                 styles.heroShowcaseFrame,
+                isCompact && styles.heroShowcaseFrameCompact,
                 { borderColor: selectedWarrior.primaryColor },
               ]}
             >
-              {/* High-Resolution Generated Afro-Asian Character Art */}
-              {Platform.OS === 'web' && (
-                <Image
-                  source={{ uri: WARRIOR_PORTRAIT_MAP[selectedWarrior.id] }}
-                  style={styles.heroFullPortrait}
-                  resizeMode="cover"
-                />
+              <Image
+                source={WARRIOR_PORTRAIT_SOURCES[selectedWarrior.id]}
+                style={styles.heroFullPortrait}
+                resizeMode="cover"
+              />
+
+              {previewMotion !== 'idle' && (
+                <View style={styles.liveRigCorner}>
+                  <AfroAsianFighterRigSvg
+                    warriorId={selectedWarrior.id}
+                    motionType={previewMotion}
+                    size={isCompact ? 98 : 122}
+                  />
+                </View>
               )}
 
-              {/* Live Articulated Motion Rig Overlay when testing attacks */}
-              <View style={styles.liveRigCorner}>
-                <AfroAsianFighterRigSvg
-                  warriorId={selectedWarrior.id}
-                  motionType={previewMotion}
-                  size={122}
-                />
-              </View>
-
-              {/* Bottom Hero Title & Motion Callout Overlay */}
               <View style={styles.showcaseBottomOverlay}>
                 <Text style={[styles.showcaseHeritage, { color: selectedWarrior.accentColor }]}>
-                  {selectedWarrior.heritage.toUpperCase()}
+                  {selectedWarrior.heritage}
                 </Text>
-                <Text style={styles.showcaseHeroName}>{customWarriorName.toUpperCase()}</Text>
+                <Text style={styles.showcaseHeroName}>{customWarriorName}</Text>
                 <Text style={styles.showcaseEpithet}>{selectedWarrior.title}</Text>
 
-                {/* Active Motion Preview Callout */}
                 <View style={styles.motionPreviewPill}>
-                  <Text style={styles.motionPreviewText}>⚡ {activeMotionLabel}</Text>
+                  <GlyphIcon name="bolt" size={11} color="#D4A359" />
+                  <Text style={styles.motionPreviewText}>{activeMotionLabel}</Text>
                 </View>
               </View>
             </View>
 
-            {/* 3 INTERACTIVE MOTION CHOREOGRAPHY BUTTONS (Single-Hit / Multi-Hit / Close-Quarters) */}
             <View style={styles.motionTesterRow}>
               <TouchableOpacity
-                style={[styles.motionTestBtn, { borderColor: '#EF4444' }]}
+                style={styles.motionTestBtn}
                 onPress={() => triggerPreviewMotion('single_hit')}
               >
-                <Text style={styles.motionTestTag}>SINGLE-HIT CLEAVE</Text>
+                <Text style={[styles.motionTestTag, { color: '#C83E4D' }]}>Strike</Text>
                 <Text numberOfLines={1} style={styles.motionTestName}>
                   {selectedWarrior.motions.single_hit.name}
                 </Text>
               </TouchableOpacity>
 
               <TouchableOpacity
-                style={[styles.motionTestBtn, { borderColor: '#C084FC' }]}
+                style={styles.motionTestBtn}
                 onPress={() => triggerPreviewMotion('multi_hit')}
               >
-                <Text style={[styles.motionTestTag, { color: '#C084FC' }]}>
-                  MULTI-HIT ({selectedWarrior.motions.multi_hit.hitCount}x)
+                <Text style={[styles.motionTestTag, { color: '#A371F7' }]}>
+                  Flurry ({selectedWarrior.motions.multi_hit.hitCount}x)
                 </Text>
                 <Text numberOfLines={1} style={styles.motionTestName}>
                   {selectedWarrior.motions.multi_hit.name}
@@ -296,12 +389,10 @@ export const LobbyScreen: React.FC<Props> = ({
               </TouchableOpacity>
 
               <TouchableOpacity
-                style={[styles.motionTestBtn, { borderColor: '#F59E0B' }]}
+                style={styles.motionTestBtn}
                 onPress={() => triggerPreviewMotion('close_quarters')}
               >
-                <Text style={[styles.motionTestTag, { color: '#F59E0B' }]}>
-                  CLOSE-QUARTERS
-                </Text>
+                <Text style={[styles.motionTestTag, { color: '#D4A359' }]}>Close Range</Text>
                 <Text numberOfLines={1} style={styles.motionTestName}>
                   {selectedWarrior.motions.close_quarters.name}
                 </Text>
@@ -309,20 +400,25 @@ export const LobbyScreen: React.FC<Props> = ({
             </View>
           </View>
 
-          {/* RIGHT COLUMN: WEAPON LORE, COMBAT SPEC & LAUNCH SPIRE EXPEDITION */}
-          <View style={styles.rightDetailsCol}>
+          {/* Right Column: Armament, Relic & Primary CTA */}
+          <View style={[styles.rightDetailsCol, isCompact && styles.fullWidthCol]}>
             <View style={styles.inspectorCard}>
-              <Text style={styles.inspectorHeader}>ARMAMENT & MARTIAL DOCTRINE</Text>
-              <Text style={[styles.weaponTitle, { color: selectedWarrior.accentColor }]}>
-                ⚔️ {selectedWarrior.weaponName}
-              </Text>
+              <Text style={styles.inspectorHeader}>Armament</Text>
+              <View style={styles.weaponTitleRow}>
+                <GlyphIcon name="sword" size={15} color={selectedWarrior.accentColor} />
+                <Text style={[styles.weaponTitle, { color: selectedWarrior.accentColor }]}>
+                  {selectedWarrior.weaponName}
+                </Text>
+              </View>
               <Text style={styles.weaponDesc}>{selectedWarrior.weaponDescription}</Text>
 
               <View style={styles.divider} />
 
-              <Text style={styles.inspectorHeader}>ANCESTRAL RELIC</Text>
+              <Text style={styles.inspectorHeader}>Starting Relic</Text>
               <View style={styles.relicRow}>
-                <Text style={styles.relicIcon}>{selectedWarrior.starterRelic.icon}</Text>
+                <View style={styles.relicIconBox}>
+                  <GlyphIcon name="crown" size={16} color="#D4A359" />
+                </View>
                 <View style={{ flex: 1 }}>
                   <Text style={styles.relicName}>{selectedWarrior.starterRelic.name}</Text>
                   <Text style={styles.relicDesc}>{selectedWarrior.starterRelic.description}</Text>
@@ -331,55 +427,42 @@ export const LobbyScreen: React.FC<Props> = ({
 
               <View style={styles.divider} />
 
-              <Text style={styles.inspectorHeader}>WARRIOR CHRONICLE</Text>
+              <Text style={styles.inspectorHeader}>Background</Text>
               <Text style={styles.loreParagraph}>{selectedWarrior.lore}</Text>
 
               <View style={styles.motionBreakdownBox}>
-                <Text style={styles.motionBreakdownTitle}>3-STANCE MOTION SYSTEM:</Text>
+                <Text style={styles.motionBreakdownTitle}>Combat Stances</Text>
                 <Text style={styles.motionBullet}>
-                  • <Text style={{ color: '#FDA4AF', fontWeight: '800' }}>Single-Hit:</Text>{' '}
+                  • <Text style={{ color: '#FDA4AF', fontWeight: '700' }}>Strike:</Text>{' '}
                   {selectedWarrior.motions.single_hit.description}
                 </Text>
                 <Text style={styles.motionBullet}>
-                  • <Text style={{ color: '#D8B4FE', fontWeight: '800' }}>Multi-Hit:</Text>{' '}
+                  • <Text style={{ color: '#D2A8FF', fontWeight: '700' }}>Flurry:</Text>{' '}
                   {selectedWarrior.motions.multi_hit.description}
                 </Text>
                 <Text style={styles.motionBullet}>
-                  • <Text style={{ color: '#FDE047', fontWeight: '800' }}>Close-Quarters:</Text>{' '}
+                  • <Text style={{ color: '#D4A359', fontWeight: '700' }}>Close Range:</Text>{' '}
                   {selectedWarrior.motions.close_quarters.description}
                 </Text>
               </View>
             </View>
 
-            {/* PRIMARY LAUNCH CTA (NARAKA CRIMSON-GOLD BUTTON) */}
-            <TouchableOpacity
-              activeOpacity={0.88}
+            <TactilePressable
+              containerStyle={{ width: '100%' }}
               style={styles.launchSpireBtn}
               onPress={() => {
                 GameStudioEngine.playSfx('power_surge');
                 onStartSpireRun();
               }}
             >
-              <Text style={styles.launchSpireTitle}>⚔️ ENTER THE CRIMSON SPIRE</Text>
+              <View style={styles.ctaTitleRow}>
+                <GlyphIcon name="spire" size={16} color="#FFFFFF" />
+                <Text style={styles.launchSpireTitle}>Start Crimson Spire</Text>
+              </View>
               <Text style={styles.launchSpireSub}>
-                Deploy as {customWarriorName} • 15 Pagoda Floors • Full Motion Combat
+                {customWarriorName} · 15 Floors
               </Text>
-            </TouchableOpacity>
-
-            {/* WITCHER GWENT ARENA LAUNCH CTA */}
-            <TouchableOpacity
-              activeOpacity={0.88}
-              style={styles.launchGwentBtn}
-              onPress={() => {
-                GameStudioEngine.playSfx('power_surge');
-                onOpenGwent();
-              }}
-            >
-              <Text style={styles.launchGwentTitle}>🃏 ENTER WITCHER GWENT ARENA</Text>
-              <Text style={styles.launchGwentSub}>
-                10 Ryu Hayabusa Character Replicas • 3 Rows • Best-of-3 Tactics
-              </Text>
-            </TouchableOpacity>
+            </TactilePressable>
           </View>
         </View>
       </ScrollView>
@@ -390,7 +473,7 @@ export const LobbyScreen: React.FC<Props> = ({
 const styles = StyleSheet.create({
   screen: {
     flex: 1,
-    backgroundColor: '#07050A',
+    backgroundColor: '#090D16',
   },
   bgBackdrop: {
     position: 'absolute',
@@ -400,7 +483,7 @@ const styles = StyleSheet.create({
     bottom: 0,
     width: '100%',
     height: '100%',
-    opacity: 0.28,
+    opacity: 0.22,
   },
   darkVignette: {
     position: 'absolute',
@@ -408,34 +491,34 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     bottom: 0,
-    backgroundColor: 'rgba(7, 5, 12, 0.65)',
+    backgroundColor: 'rgba(9, 13, 22, 0.78)',
   },
-  narakaTopNav: {
+  topNavBar: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: 16,
     paddingVertical: 10,
-    backgroundColor: 'rgba(11, 8, 18, 0.94)',
+    backgroundColor: '#0D1117',
     borderBottomWidth: 1,
-    borderBottomColor: '#4C1D95',
+    borderBottomColor: '#30363D',
     flexWrap: 'wrap',
-    gap: 8,
+    gap: 10,
   },
   brandBlock: {
-    marginRight: 10,
+    marginRight: 8,
   },
-  brandKagura: {
-    color: '#F43F5E',
-    fontSize: 13.5,
-    fontWeight: '900',
-    letterSpacing: 1.2,
+  brandTitle: {
+    color: '#F0F6FC',
+    fontSize: 16,
+    fontWeight: '800',
+    letterSpacing: 0.3,
   },
   brandSub: {
-    color: '#A1A1AA',
-    fontSize: 8,
-    fontWeight: '700',
-    letterSpacing: 0.8,
+    color: '#8B949E',
+    fontSize: 11,
+    fontWeight: '600',
+    marginTop: 1,
   },
   navTabsRow: {
     flexDirection: 'row',
@@ -443,63 +526,145 @@ const styles = StyleSheet.create({
     gap: 6,
     flexWrap: 'wrap',
   },
-  navTab: {
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: 4,
+  navTabsRowCompact: {
+    width: '100%',
   },
-  navTabActive: {
-    backgroundColor: '#7C3AED',
+  navTab: {
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    minHeight: 34,
+    justifyContent: 'center',
+    borderRadius: 6,
+    borderWidth: 1,
+    borderColor: '#30363D',
+    backgroundColor: '#161B22',
   },
   navTabText: {
-    color: '#D4D4D8',
-    fontSize: 10,
-    fontWeight: '800',
-    letterSpacing: 0.6,
-  },
-  navTabTextActive: {
-    color: '#FFFFFF',
-    fontSize: 10,
-    fontWeight: '900',
-    letterSpacing: 0.6,
+    color: '#C9D1D9',
+    fontSize: 12,
+    fontWeight: '600',
   },
   currencyCluster: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
   },
-  audioPill: {
-    backgroundColor: '#18181B',
+  hapticPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    backgroundColor: '#161B22',
     borderWidth: 1,
-    borderColor: '#3F3F46',
+    borderColor: '#30363D',
     borderRadius: 6,
-    paddingHorizontal: 8,
-    paddingVertical: 4,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    minHeight: 34,
   },
-  audioPillActive: {
-    borderColor: '#F43F5E',
-    backgroundColor: 'rgba(244, 63, 94, 0.18)',
+  hapticPillActive: {
+    borderColor: '#30363D',
   },
-  audioPillText: {
-    color: '#F4F4F5',
-    fontSize: 9,
-    fontWeight: '800',
+  hapticPillText: {
+    color: '#F0F6FC',
+    fontSize: 11,
+    fontWeight: '600',
   },
   currencyPill: {
-    backgroundColor: '#18181B',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    backgroundColor: '#161B22',
     borderWidth: 1,
-    borderColor: '#3F3F46',
+    borderColor: '#30363D',
     borderRadius: 6,
-    paddingHorizontal: 8,
-    paddingVertical: 4,
+    paddingHorizontal: 9,
+    paddingVertical: 6,
+    minHeight: 34,
   },
   curText: {
-    color: '#FBBF24',
-    fontSize: 10,
-    fontWeight: '900',
+    color: '#D4A359',
+    fontSize: 11.5,
+    fontWeight: '700',
   },
   chamberContent: {
-    padding: 14,
+    padding: 16,
+    gap: 16,
+  },
+  arcadeSection: {
+    backgroundColor: '#0D1117',
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: '#30363D',
+    padding: 12,
+  },
+  arcadeHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 10,
+  },
+  gamesHeading: {
+    color: '#F0F6FC',
+    fontSize: 13,
+    fontWeight: '700',
+  },
+  arcadeGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 10,
+  },
+  arcadeGridDesktop: {
+    flexWrap: 'nowrap',
+  },
+  arcadeCardWrapDesktop: {
+    flex: 1,
+    minWidth: 0,
+  },
+  arcadeCardWrapFeaturedMobile: {
+    width: '100%',
+  },
+  arcadeCardWrapMobile: {
+    width: '48%',
+    flexGrow: 1,
+  },
+  arcadeCard: {
+    width: '100%',
+    backgroundColor: '#161B22',
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: '#30363D',
+    borderTopColor: 'rgba(255, 255, 255, 0.09)',
+    padding: 12,
+    minHeight: 108,
+    justifyContent: 'space-between',
+  },
+  arcadeIconBox: {
+    width: 32,
+    height: 32,
+    borderRadius: 8,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 8,
+  },
+  arcadeCardBody: {
+    flex: 1,
+  },
+  arcadeCardTitle: {
+    color: '#F0F6FC',
+    fontSize: 13.5,
+    fontWeight: '700',
+  },
+  arcadeCardSub: {
+    color: '#8B949E',
+    fontSize: 11,
+    lineHeight: 15,
+    marginTop: 2,
+  },
+  arcadeLaunchLabel: {
+    fontSize: 11,
+    fontWeight: '700',
+    marginTop: 8,
   },
   chamberGrid: {
     flexDirection: 'row',
@@ -507,116 +672,136 @@ const styles = StyleSheet.create({
     gap: 14,
     justifyContent: 'space-between',
   },
+  chamberGridCompact: {
+    flexDirection: 'column',
+  },
   leftRosterCol: {
     flexGrow: 1,
     flexBasis: 250,
     maxWidth: 320,
     gap: 8,
   },
+  centerShowcaseCol: {
+    flexGrow: 2,
+    flexBasis: 340,
+    alignItems: 'center',
+  },
+  rightDetailsCol: {
+    flexGrow: 1,
+    flexBasis: 280,
+    maxWidth: 360,
+    justifyContent: 'space-between',
+    gap: 10,
+  },
+  fullWidthCol: {
+    width: '100%',
+    maxWidth: '100%',
+    flexBasis: 'auto',
+  },
   sectionHeader: {
-    color: '#E4E4E7',
-    fontSize: 10,
-    fontWeight: '900',
-    letterSpacing: 1,
-    marginBottom: 2,
+    color: '#F0F6FC',
+    fontSize: 12.5,
+    fontWeight: '700',
   },
   rosterCard: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: 'rgba(17, 14, 24, 0.88)',
+    backgroundColor: '#0D1117',
     borderRadius: 8,
     padding: 8,
-    borderWidth: 1.5,
-    borderColor: '#27272A',
+    minHeight: 62,
+    borderWidth: 1,
+    borderColor: '#30363D',
   },
   rosterThumb: {
     width: 48,
     height: 48,
     borderRadius: 6,
-    borderWidth: 1.5,
-    borderColor: '#3F3F46',
+    borderWidth: 1,
+    borderColor: '#30363D',
     marginRight: 10,
   },
   rosterTextCol: {
     flex: 1,
   },
   rosterName: {
-    color: '#E4E4E7',
-    fontSize: 12.5,
-    fontWeight: '900',
+    color: '#F0F6FC',
+    fontSize: 13,
+    fontWeight: '700',
   },
   rosterWeapon: {
-    fontSize: 9.5,
-    fontWeight: '800',
+    fontSize: 10.5,
+    fontWeight: '600',
     marginTop: 1,
   },
   rosterStyle: {
-    color: '#A1A1AA',
-    fontSize: 8.5,
+    color: '#8B949E',
+    fontSize: 10,
     marginTop: 2,
   },
   randomizeBtn: {
-    backgroundColor: '#27272A',
+    flexDirection: 'row',
+    justifyContent: 'center',
+    gap: 6,
+    backgroundColor: '#161B22',
     borderWidth: 1,
-    borderColor: '#F59E0B',
+    borderColor: '#30363D',
     borderRadius: 8,
-    paddingVertical: 9,
+    paddingVertical: 10,
+    minHeight: 40,
     alignItems: 'center',
     marginTop: 2,
   },
   randomizeBtnText: {
-    color: '#FDE047',
-    fontSize: 10,
-    fontWeight: '900',
-    letterSpacing: 0.6,
+    color: '#D4A359',
+    fontSize: 12,
+    fontWeight: '700',
   },
   mmrMiniCard: {
-    backgroundColor: 'rgba(17, 14, 24, 0.88)',
+    backgroundColor: '#0D1117',
     borderRadius: 8,
     padding: 10,
     borderWidth: 1,
-    borderColor: '#27272A',
+    borderColor: '#30363D',
     marginTop: 4,
   },
   mmrMiniHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: 6,
+    marginBottom: 8,
   },
   mmrMiniLabel: {
-    color: '#A1A1AA',
-    fontSize: 8.5,
-    fontWeight: '800',
+    color: '#8B949E',
+    fontSize: 10.5,
+    fontWeight: '600',
   },
   mmrMiniVal: {
-    color: '#F4F4F5',
-    fontSize: 13,
-    fontWeight: '900',
+    color: '#F0F6FC',
+    fontSize: 13.5,
+    fontWeight: '700',
   },
   mmrTrack: {
-    height: 6,
-    backgroundColor: '#090D16',
+    height: 5,
+    backgroundColor: '#161B22',
     borderRadius: 3,
     overflow: 'hidden',
   },
   mmrFill: {
     height: '100%',
-    backgroundColor: '#F43F5E',
-  },
-  centerShowcaseCol: {
-    flexGrow: 2,
-    flexBasis: 340,
-    alignItems: 'center',
+    backgroundColor: '#C83E4D',
   },
   heroShowcaseFrame: {
     width: '100%',
-    height: 350,
-    borderRadius: 12,
-    borderWidth: 2,
-    backgroundColor: '#09060E',
+    height: 360,
+    borderRadius: 10,
+    borderWidth: 1,
+    backgroundColor: '#090D16',
     overflow: 'hidden',
     justifyContent: 'flex-end',
+  },
+  heroShowcaseFrameCompact: {
+    height: 300,
   },
   heroFullPortrait: {
     position: 'absolute',
@@ -631,49 +816,51 @@ const styles = StyleSheet.create({
     position: 'absolute',
     top: 10,
     right: 10,
-    backgroundColor: 'rgba(9, 6, 14, 0.78)',
-    borderRadius: 12,
+    backgroundColor: 'rgba(9, 13, 22, 0.88)',
+    borderRadius: 10,
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.18)',
+    borderColor: '#30363D',
     padding: 4,
   },
   showcaseBottomOverlay: {
-    backgroundColor: 'rgba(9, 6, 14, 0.86)',
+    backgroundColor: 'rgba(9, 13, 22, 0.88)',
     paddingHorizontal: 16,
     paddingVertical: 12,
     borderTopWidth: 1,
-    borderTopColor: 'rgba(255,255,255,0.12)',
+    borderTopColor: '#30363D',
   },
   showcaseHeritage: {
-    fontSize: 9,
-    fontWeight: '900',
-    letterSpacing: 1,
+    fontSize: 10.5,
+    fontWeight: '700',
   },
   showcaseHeroName: {
-    color: '#FFFFFF',
-    fontSize: 22,
-    fontWeight: '900',
-    letterSpacing: 1,
+    color: '#F0F6FC',
+    fontSize: 20,
+    fontWeight: '800',
+    marginTop: 1,
   },
   showcaseEpithet: {
-    color: '#D4D4D8',
-    fontSize: 11,
-    fontWeight: '700',
-    marginBottom: 6,
+    color: '#8B949E',
+    fontSize: 12,
+    fontWeight: '600',
+    marginBottom: 8,
   },
   motionPreviewPill: {
-    backgroundColor: 'rgba(244, 63, 94, 0.2)',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    backgroundColor: '#161B22',
     borderWidth: 1,
-    borderColor: '#F43F5E',
+    borderColor: '#30363D',
     borderRadius: 6,
     paddingHorizontal: 10,
     paddingVertical: 4,
     alignSelf: 'flex-start',
   },
   motionPreviewText: {
-    color: '#FFE4E6',
-    fontSize: 10,
-    fontWeight: '900',
+    color: '#F0F6FC',
+    fontSize: 11,
+    fontWeight: '600',
   },
   motionTesterRow: {
     flexDirection: 'row',
@@ -683,145 +870,134 @@ const styles = StyleSheet.create({
   },
   motionTestBtn: {
     flex: 1,
-    backgroundColor: 'rgba(17, 14, 24, 0.94)',
+    backgroundColor: '#161B22',
     borderRadius: 8,
-    borderWidth: 1.5,
-    paddingVertical: 8,
+    borderWidth: 1,
+    borderColor: '#30363D',
+    paddingVertical: 10,
     paddingHorizontal: 8,
+    minHeight: 46,
     alignItems: 'center',
+    justifyContent: 'center',
   },
   motionTestTag: {
-    color: '#FDA4AF',
-    fontSize: 8.5,
-    fontWeight: '900',
-    letterSpacing: 0.5,
+    color: '#C83E4D',
+    fontSize: 10,
+    fontWeight: '700',
   },
   motionTestName: {
-    color: '#F4F4F5',
-    fontSize: 9.5,
-    fontWeight: '700',
+    color: '#F0F6FC',
+    fontSize: 11,
+    fontWeight: '600',
     marginTop: 2,
   },
-  rightDetailsCol: {
-    flexGrow: 1,
-    flexBasis: 280,
-    maxWidth: 360,
-    justifyContent: 'space-between',
-    gap: 10,
-  },
   inspectorCard: {
-    backgroundColor: 'rgba(17, 14, 24, 0.92)',
+    backgroundColor: '#0D1117',
     borderRadius: 10,
     padding: 14,
     borderWidth: 1,
-    borderColor: '#27272A',
+    borderColor: '#30363D',
   },
   inspectorHeader: {
-    color: '#A1A1AA',
-    fontSize: 9,
-    fontWeight: '900',
-    letterSpacing: 1,
+    color: '#8B949E',
+    fontSize: 10.5,
+    fontWeight: '700',
+    marginBottom: 4,
+  },
+  weaponTitleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
     marginBottom: 4,
   },
   weaponTitle: {
-    fontSize: 13.5,
-    fontWeight: '900',
-    marginBottom: 4,
+    fontSize: 14,
+    fontWeight: '700',
   },
   weaponDesc: {
-    color: '#D4D4D8',
-    fontSize: 10.5,
-    lineHeight: 15,
+    color: '#C9D1D9',
+    fontSize: 11.5,
+    lineHeight: 16,
   },
   divider: {
     height: 1,
-    backgroundColor: '#27272A',
+    backgroundColor: '#21262D',
     marginVertical: 10,
   },
   relicRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
+    gap: 10,
   },
-  relicIcon: {
-    fontSize: 22,
+  relicIconBox: {
+    width: 34,
+    height: 34,
+    borderRadius: 8,
+    backgroundColor: '#161B22',
+    borderWidth: 1,
+    borderColor: '#30363D',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   relicName: {
-    color: '#FDE047',
-    fontSize: 11.5,
-    fontWeight: '900',
+    color: '#D4A359',
+    fontSize: 12,
+    fontWeight: '700',
   },
   relicDesc: {
-    color: '#D4D4D8',
-    fontSize: 10,
+    color: '#C9D1D9',
+    fontSize: 11,
   },
   loreParagraph: {
-    color: '#A1A1AA',
-    fontSize: 10.5,
-    lineHeight: 15,
-    fontStyle: 'italic',
+    color: '#8B949E',
+    fontSize: 11,
+    lineHeight: 16,
     marginBottom: 10,
   },
   motionBreakdownBox: {
-    backgroundColor: '#09060E',
+    backgroundColor: '#161B22',
     borderRadius: 8,
-    padding: 8,
+    padding: 10,
     borderWidth: 1,
-    borderColor: '#27272A',
+    borderColor: '#21262D',
     gap: 4,
   },
   motionBreakdownTitle: {
-    color: '#F59E0B',
-    fontSize: 9,
-    fontWeight: '900',
+    color: '#D4A359',
+    fontSize: 10.5,
+    fontWeight: '700',
     marginBottom: 2,
   },
   motionBullet: {
-    color: '#D4D4D8',
-    fontSize: 9.5,
-    lineHeight: 13.5,
+    color: '#C9D1D9',
+    fontSize: 10.5,
+    lineHeight: 15,
   },
   launchSpireBtn: {
-    backgroundColor: '#BE123C',
-    borderRadius: 10,
-    paddingVertical: 16,
+    backgroundColor: '#C83E4D',
+    borderRadius: 8,
+    paddingVertical: 14,
     paddingHorizontal: 16,
-    borderWidth: 2,
-    borderColor: '#FBBF24',
+    minHeight: 52,
+    borderWidth: 1,
+    borderColor: '#E15A68',
+    borderTopColor: '#F43F5E',
     alignItems: 'center',
+  },
+  ctaTitleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 7,
   },
   launchSpireTitle: {
     color: '#FFFFFF',
-    fontSize: 15,
-    fontWeight: '900',
-    letterSpacing: 1,
+    fontSize: 14.5,
+    fontWeight: '800',
   },
   launchSpireSub: {
     color: '#FFE4E6',
-    fontSize: 9.5,
-    fontWeight: '700',
-    marginTop: 3,
-  },
-  launchGwentBtn: {
-    backgroundColor: '#78350F',
-    borderRadius: 10,
-    paddingVertical: 14,
-    paddingHorizontal: 16,
-    borderWidth: 2,
-    borderColor: '#F59E0B',
-    alignItems: 'center',
-    marginTop: 10,
-  },
-  launchGwentTitle: {
-    color: '#FEF3C7',
-    fontSize: 14,
-    fontWeight: '900',
-    letterSpacing: 1,
-  },
-  launchGwentSub: {
-    color: '#FDE68A',
-    fontSize: 9,
-    fontWeight: '700',
-    marginTop: 3,
+    fontSize: 11,
+    fontWeight: '600',
+    marginTop: 2,
   },
 });

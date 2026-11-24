@@ -1,9 +1,11 @@
 import React from 'react';
-import { StyleSheet, View, Text, TouchableOpacity, Modal, ScrollView, Alert } from 'react-native';
+import { StyleSheet, View, Text, TouchableOpacity, Modal, ScrollView } from 'react-native';
 import { CAMPAIGN_ITEMS } from '../campaign/campaignData';
 import { CampaignProgress, PowerupItemId } from '../campaign/types';
 import { CampaignService } from '../campaign/campaignService';
 import { ChessAudio } from '../services/chessAudioService';
+import { AppFeedback } from '../../components/AppFeedbackProvider';
+import { GlyphIcon } from '../../components/GlyphIcon';
 
 interface CampaignShopModalProps {
   visible: boolean;
@@ -23,7 +25,11 @@ export const CampaignShopModal: React.FC<CampaignShopModalProps> = ({
   const handleBuy = async (itemId: PowerupItemId) => {
     const item = CAMPAIGN_ITEMS[itemId];
     if (progress.coins < item.cost) {
-      Alert.alert('Insufficient Gold', `You need ${item.cost} Gold to purchase ${item.name}. Clear more stages to earn coins!`);
+      AppFeedback.notify(
+        'Insufficient Gold',
+        `You need ${item.cost} Gold to purchase ${item.name}. Clear more stages to earn coins!`,
+        'warning'
+      );
       return;
     }
 
@@ -31,6 +37,7 @@ export const CampaignShopModal: React.FC<CampaignShopModalProps> = ({
     if (res.success) {
       ChessAudio.playCoin();
       onUpdateProgress(res.progress);
+      AppFeedback.notify('Item Acquired', `Added ${item.name} to your campaign satchel.`, 'success');
     }
   };
 
@@ -45,7 +52,8 @@ export const CampaignShopModal: React.FC<CampaignShopModalProps> = ({
               <Text style={styles.sub}>Stock up on tactical rewinds & artifacts</Text>
             </View>
             <View style={styles.coinsBadge}>
-              <Text style={styles.coinsText}>🪙 {progress.coins} Gold</Text>
+              <GlyphIcon name="gold" size={14} color="#F59E0B" />
+              <Text style={styles.coinsText}>{progress.coins} Gold</Text>
             </View>
           </View>
 
@@ -70,7 +78,10 @@ export const CampaignShopModal: React.FC<CampaignShopModalProps> = ({
                     disabled={!canAfford}
                     onPress={() => handleBuy(item.id)}
                   >
-                    <Text style={styles.buyBtnText}>🪙 {item.cost}</Text>
+                    <View style={styles.buyBtnInner}>
+                      <GlyphIcon name="gold" size={12} color="#FFFFFF" />
+                      <Text style={styles.buyBtnText}>{item.cost}</Text>
+                    </View>
                   </TouchableOpacity>
                 </View>
               );
@@ -125,6 +136,9 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   coinsBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
     backgroundColor: '#0F172A',
     paddingHorizontal: 10,
     paddingVertical: 5,
@@ -185,7 +199,14 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
     borderRadius: 8,
     minWidth: 70,
+    minHeight: 44,
+    justifyContent: 'center',
     alignItems: 'center',
+  },
+  buyBtnInner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
   },
   buyBtnDisabled: {
     backgroundColor: '#334155',

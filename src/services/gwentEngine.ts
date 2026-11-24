@@ -20,6 +20,10 @@ function shuffle<T>(array: T[]): T[] {
 }
 
 export class GwentEngine {
+  private static cloneState(state: GwentGameState): GwentGameState {
+    return JSON.parse(JSON.stringify(state)) as GwentGameState;
+  }
+
   /**
    * Initializes a fresh Witcher Gwent match.
    * Both sides shuffle decks and draw 10 starting cards.
@@ -92,6 +96,7 @@ export class GwentEngine {
    */
   public static redrawMulligan(state: GwentGameState, cardId: string): GwentGameState {
     if (state.status !== 'mulligan' || state.mulligansRemaining <= 0) return state;
+    state = this.cloneState(state);
 
     const cardIdx = state.player.hand.findIndex((c) => c.id === cardId);
     if (cardIdx === -1) return state;
@@ -108,16 +113,17 @@ export class GwentEngine {
     state.mulligansRemaining -= 1;
     state.combatLog.unshift(`Redrew [${cardToReturn.name}] during Mulligan phase.`);
 
-    return { ...state };
+    return state;
   }
 
   /**
    * Finalize the mulligan phase and begin active battle.
    */
   public static finishMulligan(state: GwentGameState): GwentGameState {
+    state = this.cloneState(state);
     state.status = 'playing';
     state.combatLog.unshift('Mulligan complete. Round 1 begins! Ryu Hayabusa holds priority.');
-    return { ...state };
+    return state;
   }
 
   /**
@@ -209,6 +215,7 @@ export class GwentEngine {
     side: 'player' | 'opponent',
     targetRow?: GwentRow
   ): GwentGameState {
+    state = this.cloneState(state);
     const actor = side === 'player' ? state.player : state.opponent;
     const opponent = side === 'player' ? state.opponent : state.player;
 
@@ -312,7 +319,18 @@ export class GwentEngine {
       }
     }
 
-    this.recalculateScores(state);
+    state = this.recalculateScores(state);
+
+    // Wait for player to pick a Medic revival target before handing off turn
+    if (state.medicPending) {
+      state.activeTurn = 'player';
+      return state;
+    }
+
+    // Automatically pass if actor has played their final card
+    if (actor.hand.length === 0 && !actor.passed) {
+      return this.passTurn(state, side);
+    }
 
     // Switch turn if opponent hasn't passed
     if (side === 'player') {
@@ -337,6 +355,7 @@ export class GwentEngine {
     side: 'player' | 'opponent',
     chosenRow?: GwentRow
   ): GwentGameState {
+    state = this.cloneState(state);
     const actor = side === 'player' ? state.player : state.opponent;
     const gIndex = actor.graveyard.findIndex((c) => c.id === cardId);
     if (gIndex === -1) return state;
@@ -353,9 +372,34 @@ export class GwentEngine {
     card.activeRow = destRow;
     actor.rows[destRow].cards.push(card);
 
-    state.combatLog.unshift(`✨ [${actor.name}] revived [${card.name}] from the Graveyard to ${destRow.toUpperCase()}!`);
+    state.combatLog.unshift(`[${actor.name}] revived [${card.name}] from the Crypt to ${destRow.toUpperCase()}!`);
 
-    this.recalculateScores(state);
+    state = this.recalculateScores(state);
+
+    if (actor.hand.length === 0 && !actor.passed) {
+      return this.passTurn(state, side);
+    }
+    if (side === 'player' && !state.opponent.passed) {
+      state.activeTurn = 'opponent';
+    } else if (side === 'opponent' && !state.player.passed) {
+      state.activeTurn = 'player';
+    }
+
+    return state;
+  }
+
+  /**
+   * Dismiss Medic selection without reviving and advance turn cleanly.
+   */
+  public static cancelMedic(state: GwentGameState): GwentGameState {
+    state = this.cloneState(state);
+    state.medicPending = false;
+    if (state.player.hand.length === 0 && !state.player.passed) {
+      return this.passTurn(state, 'player');
+    }
+    if (!state.opponent.passed) {
+      state.activeTurn = 'opponent';
+    }
     return state;
   }
 
@@ -495,15 +539,16 @@ export class GwentEngine {
    * Pass turn for the active player.
    */
   public static passTurn(state: GwentGameState, side: 'player' | 'opponent'): GwentGameState {
+    state = this.cloneState(state);
     if (side === 'player') {
       state.player.passed = true;
-      state.combatLog.unshift(`🛡️ [${state.player.name}] PASSED for this round.`);
+      state.combatLog.unshift(`[${state.player.name}] PASSED for this round.`);
       if (!state.opponent.passed) {
         state.activeTurn = 'opponent';
       }
     } else {
       state.opponent.passed = true;
-      state.combatLog.unshift(`🛡️ [${state.opponent.name}] PASSED for this round.`);
+      state.combatLog.unshift(`[${state.opponent.name}] PASSED for this round.`);
       if (!state.player.passed) {
         state.activeTurn = 'player';
       }
@@ -511,16 +556,17 @@ export class GwentEngine {
 
     // If both passed, evaluate round!
     if (state.player.passed && state.opponent.passed) {
-      this.evaluateRound(state);
+      return this.evaluateRound(state);
     }
 
-    return { ...state };
+    return state;
   }
 
   /**
    * Evaluates the winner of the current round.
    */
   public static evaluateRound(state: GwentGameState): GwentGameState {
+    state = this.cloneState(state);
     state.status = 'round_end';
     const pScore = state.player.totalScore;
     const oScore = state.opponent.totalScore;
@@ -530,16 +576,16 @@ export class GwentEngine {
     if (pScore > oScore) {
       roundWinner = 'player';
       state.opponent.lives -= 1;
-      state.combatLog.unshift(`🏆 ROUND ${state.round} WON by ${state.player.name} (${pScore} vs ${oScore})!`);
+      state.combatLog.unshift(`ROUND ${state.round} WON by ${state.player.name} (${pScore} vs ${oScore})!`);
     } else if (oScore > pScore) {
       roundWinner = 'opponent';
       state.player.lives -= 1;
-      state.combatLog.unshift(`💀 ROUND ${state.round} WON by ${state.opponent.name} (${oScore} vs ${pScore})!`);
+      state.combatLog.unshift(`ROUND ${state.round} WON by ${state.opponent.name} (${oScore} vs ${pScore})!`);
     } else {
       roundWinner = 'draw';
       state.player.lives -= 1;
       state.opponent.lives -= 1;
-      state.combatLog.unshift(`⚖️ ROUND ${state.round} DRAW! Both combatants lose a life crystal (${pScore} - ${oScore}).`);
+      state.combatLog.unshift(`ROUND ${state.round} DRAW! Both combatants lose a life crystal (${pScore} - ${oScore}).`);
     }
 
     const result: GwentRoundResult = {
@@ -565,7 +611,7 @@ export class GwentEngine {
       state.combatLog.unshift(`VICTORY! ${state.player.name} stands supreme in Gwent!`);
     }
 
-    return { ...state };
+    return state;
   }
 
   /**
@@ -573,6 +619,7 @@ export class GwentEngine {
    */
   public static startNextRound(state: GwentGameState): GwentGameState {
     if (state.status === 'game_over') return state;
+    state = this.cloneState(state);
 
     const clearRows = (p: GwentPlayerState) => {
       const rows: GwentRow[] = ['melee', 'ranged', 'siege'];
@@ -615,6 +662,7 @@ export class GwentEngine {
     if (state.activeTurn !== 'opponent' || state.opponent.passed || state.status !== 'playing') {
       return state;
     }
+    state = this.cloneState(state);
 
     const ai = state.opponent;
     const player = state.player;

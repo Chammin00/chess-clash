@@ -7,8 +7,9 @@ import {
   ActivityIndicator,
 } from 'react-native';
 import { ChessBotProfile, GameThemeId, PlayerChessProfile } from '../types';
-import { THEME_CONFIGS } from '../themes';
-import { ChessMMRService, getTierColor, getTierIcon } from '../services/chessMMRService';
+import { THEME_CONFIGS, getKingdomGlyph } from '../themes';
+import { ChessMMRService, getTierColor } from '../services/chessMMRService';
+import { GlyphIcon } from '../../components/GlyphIcon';
 
 interface ChessMatchmakingScreenProps {
   themeId: GameThemeId;
@@ -54,32 +55,40 @@ export const ChessMatchmakingScreen: React.FC<ChessMatchmakingScreenProps> = ({
     <View style={styles.container}>
       {/* Kingdom Header */}
       <View style={styles.kingdomHeader}>
-        <Text style={styles.kingdomBannerEmoji}>{theme.factionBanner}</Text>
-        <Text style={styles.kingdomName}>{theme.name.toUpperCase()}</Text>
-        <Text style={styles.matchmakingTitle}>RANKED MMR MATCHMAKING</Text>
+        <View style={[styles.kingdomEmblem, { borderColor: `${theme.primaryColor}66` }]}>
+          <GlyphIcon
+            name={getKingdomGlyph(themeId)}
+            size={24}
+            color={theme.highlightColor || theme.primaryColor}
+          />
+        </View>
+        <Text style={styles.kingdomName}>{theme.name}</Text>
+        <Text style={styles.matchmakingTitle}>Ranked Match</Text>
       </View>
 
       <View style={styles.matchupContainer}>
         {/* Player Profile Card */}
         <View style={[styles.playerCard, { borderColor: theme.primaryColor }]}>
-          <Text style={styles.avatarEmoji}>👑</Text>
+          <View style={styles.avatarSocket}>
+            <GlyphIcon name="crown" size={24} color="#D4A359" />
+          </View>
           <Text style={styles.playerName}>Commander</Text>
           <View style={styles.tierRow}>
-            <Text style={styles.tierIcon}>{getTierIcon(themeStat.tier)}</Text>
-            <Text style={[styles.tierText, { color: getTierColor(themeStat.tier) }]}>
+            <GlyphIcon name="trophy" size={13} color={getTierColor(themeStat.tier)} />
+            <Text style={[styles.tierText, { color: getTierColor(themeStat.tier), marginLeft: 5 }]}>
               {themeStat.tier}
             </Text>
           </View>
-          <Text style={styles.mmrText}>MMR {themeStat.mmr}</Text>
+          <Text style={styles.mmrText}>{themeStat.mmr} MMR</Text>
         </View>
 
         {/* VS / Status Area */}
         <View style={styles.vsContainer}>
           {!matchedOpponent ? (
             <View style={styles.searchingBox}>
-              <ActivityIndicator size="large" color={theme.accentColor || '#38BDF8'} />
-              <Text style={styles.searchingText}>SEARCHING ARENA...</Text>
-              <Text style={styles.rangeText}>MMR Range: ±150</Text>
+              <ActivityIndicator size="large" color={theme.accentColor || '#58A6FF'} />
+              <Text style={styles.searchingText}>Finding opponent</Text>
+              <Text style={styles.rangeText}>Target range ±150 MMR</Text>
             </View>
           ) : (
             <View style={styles.foundBox}>
@@ -98,26 +107,30 @@ export const ChessMatchmakingScreen: React.FC<ChessMatchmakingScreenProps> = ({
           style={[
             styles.playerCard,
             matchedOpponent
-              ? { borderColor: '#EF4444' }
-              : { borderColor: '#334155', borderStyle: 'dashed' },
+              ? { borderColor: '#C83E4D' }
+              : { borderColor: '#30363D', borderStyle: 'dashed' },
           ]}
         >
           {matchedOpponent ? (
             <>
-              <Text style={styles.avatarEmoji}>{matchedOpponent.avatar}</Text>
+              <View style={styles.avatarSocket}>
+                <GlyphIcon name="cpu" size={24} color="#58A6FF" />
+              </View>
               <Text style={styles.playerName}>{matchedOpponent.name}</Text>
               <View style={styles.engineBadge}>
                 <Text style={styles.engineBadgeText}>
-                  {matchedOpponent.engine.toUpperCase()} AI
+                  {matchedOpponent.engine.toUpperCase()}
                 </Text>
               </View>
-              <Text style={styles.mmrText}>MMR {matchedOpponent.mmr}</Text>
+              <Text style={styles.mmrText}>{matchedOpponent.mmr} MMR</Text>
               <Text style={styles.quoteText}>"{matchedOpponent.quote}"</Text>
             </>
           ) : (
             <View style={styles.opponentPlaceholder}>
-              <Text style={styles.placeholderIcon}>❓</Text>
-              <Text style={styles.placeholderText}>Locating Challenger...</Text>
+              <View style={styles.avatarSocket}>
+                <GlyphIcon name="users" size={22} color="#6E7681" />
+              </View>
+              <Text style={styles.placeholderText}>Locating opponent...</Text>
             </View>
           )}
         </View>
@@ -126,7 +139,7 @@ export const ChessMatchmakingScreen: React.FC<ChessMatchmakingScreenProps> = ({
       {/* Cancel Button */}
       {!matchedOpponent && (
         <TouchableOpacity style={styles.cancelButton} onPress={onCancel}>
-          <Text style={styles.cancelButtonText}>Cancel Search</Text>
+          <Text style={styles.cancelButtonText}>Cancel</Text>
         </TouchableOpacity>
       )}
     </View>
@@ -145,101 +158,98 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginBottom: 24,
   },
-  kingdomBannerEmoji: {
-    fontSize: 40,
-    marginBottom: 6,
+  kingdomEmblem: {
+    width: 48,
+    height: 48,
+    borderRadius: 10,
+    backgroundColor: '#161B22',
+    borderWidth: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginBottom: 10,
   },
   kingdomName: {
-    color: '#F8FAFC',
+    color: '#F0F6FC',
     fontSize: 20,
-    fontWeight: '900',
-    letterSpacing: 1.5,
+    fontWeight: '800',
   },
   matchmakingTitle: {
-    color: '#94A3B8',
-    fontSize: 11,
-    fontWeight: '800',
-    letterSpacing: 1,
-    marginTop: 4,
+    color: '#8B949E',
+    fontSize: 12,
+    fontWeight: '600',
+    marginTop: 2,
   },
   matchupContainer: {
     width: '100%',
+    maxWidth: 420,
     alignItems: 'center',
     gap: 16,
   },
   playerCard: {
     width: '100%',
-    backgroundColor: '#1E293B',
-    borderRadius: 14,
+    backgroundColor: '#161B22',
+    borderRadius: 10,
     padding: 16,
     alignItems: 'center',
-    borderWidth: 2,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.4,
-    shadowRadius: 8,
-    elevation: 4,
+    borderWidth: 1,
   },
-  avatarEmoji: {
-    fontSize: 42,
-    marginBottom: 4,
+  avatarSocket: {
+    width: 48,
+    height: 48,
+    borderRadius: 10,
+    backgroundColor: '#0D1117',
+    borderWidth: 1,
+    borderColor: '#30363D',
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginBottom: 8,
   },
   playerName: {
-    color: '#FFFFFF',
-    fontSize: 18,
-    fontWeight: '800',
+    color: '#F0F6FC',
+    fontSize: 16,
+    fontWeight: '700',
   },
   tierRow: {
     flexDirection: 'row',
     alignItems: 'center',
     marginVertical: 4,
   },
-  tierIcon: {
-    fontSize: 14,
-    marginRight: 4,
-  },
   tierText: {
     fontSize: 12,
-    fontWeight: '800',
+    fontWeight: '700',
   },
   mmrText: {
-    color: '#38BDF8',
-    fontSize: 13,
+    color: '#58A6FF',
+    fontSize: 12.5,
     fontWeight: '700',
   },
   quoteText: {
-    color: '#94A3B8',
-    fontSize: 11,
-    fontStyle: 'italic',
+    color: '#8B949E',
+    fontSize: 11.5,
     marginTop: 6,
     textAlign: 'center',
   },
   engineBadge: {
-    backgroundColor: '#0F172A',
+    backgroundColor: '#0D1117',
     paddingHorizontal: 8,
     paddingVertical: 3,
     borderRadius: 6,
     marginVertical: 4,
     borderWidth: 1,
-    borderColor: '#38BDF8',
+    borderColor: '#30363D',
   },
   engineBadgeText: {
-    color: '#38BDF8',
+    color: '#58A6FF',
     fontSize: 10,
-    fontWeight: '800',
+    fontWeight: '700',
   },
   opponentPlaceholder: {
-    paddingVertical: 20,
+    paddingVertical: 14,
     alignItems: 'center',
   },
-  placeholderIcon: {
-    fontSize: 32,
-    color: '#475569',
-    marginBottom: 6,
-  },
   placeholderText: {
-    color: '#64748B',
-    fontSize: 13,
+    color: '#8B949E',
+    fontSize: 12.5,
     fontWeight: '600',
   },
   vsContainer: {
@@ -250,46 +260,46 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   searchingText: {
-    color: '#E2E8F0',
-    fontSize: 12,
-    fontWeight: '800',
-    letterSpacing: 1,
+    color: '#F0F6FC',
+    fontSize: 13,
+    fontWeight: '700',
   },
   rangeText: {
-    color: '#64748B',
-    fontSize: 11,
+    color: '#8B949E',
+    fontSize: 11.5,
   },
   foundBox: {
     alignItems: 'center',
   },
   vsText: {
-    color: '#F59E0B',
-    fontSize: 22,
-    fontWeight: '900',
-    letterSpacing: 2,
+    color: '#D4A359',
+    fontSize: 20,
+    fontWeight: '800',
   },
   countdownBadge: {
-    backgroundColor: '#10B981',
+    backgroundColor: '#238636',
     paddingHorizontal: 10,
     paddingVertical: 4,
-    borderRadius: 8,
+    borderRadius: 6,
     marginTop: 4,
   },
   countdownText: {
     color: '#FFFFFF',
     fontSize: 12,
-    fontWeight: '800',
+    fontWeight: '700',
   },
   cancelButton: {
     marginTop: 24,
     paddingVertical: 10,
     paddingHorizontal: 24,
     borderRadius: 8,
-    backgroundColor: '#334155',
+    backgroundColor: '#161B22',
+    borderWidth: 1,
+    borderColor: '#30363D',
   },
   cancelButtonText: {
-    color: '#E2E8F0',
+    color: '#C9D1D9',
     fontSize: 13,
-    fontWeight: '700',
+    fontWeight: '600',
   },
 });

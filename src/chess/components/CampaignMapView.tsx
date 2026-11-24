@@ -11,7 +11,8 @@ import { CAMPAIGN_WORLDS } from '../campaign/campaignData';
 import { CampaignProgress, CampaignStage, CampaignWorld } from '../campaign/types';
 import { CampaignService } from '../campaign/campaignService';
 import { GameThemeId } from '../types';
-import { THEME_CONFIGS } from '../themes';
+import { THEME_CONFIGS, getKingdomGlyph } from '../themes';
+import { GlyphIcon } from '../../components/GlyphIcon';
 
 interface CampaignMapViewProps {
   progress: CampaignProgress;
@@ -43,6 +44,7 @@ export const CampaignMapView: React.FC<CampaignMapViewProps> = ({
           {CAMPAIGN_WORLDS.map((world) => {
             const isUnlocked = progress.unlockedWorldIds.includes(world.id);
             const isSelected = world.id === selectedWorldId;
+            const wTheme = THEME_CONFIGS[world.id];
 
             return (
               <TouchableOpacity
@@ -55,7 +57,11 @@ export const CampaignMapView: React.FC<CampaignMapViewProps> = ({
                 disabled={!isUnlocked}
                 onPress={() => onSelectWorld(world.id)}
               >
-                <Text style={styles.worldTabBanner}>{world.banner}</Text>
+                <GlyphIcon
+                  name={getKingdomGlyph(world.id)}
+                  size={13}
+                  color={isSelected ? '#FFFFFF' : wTheme?.highlightColor || '#8B949E'}
+                />
                 <Text
                   style={[
                     styles.worldTabName,
@@ -65,27 +71,33 @@ export const CampaignMapView: React.FC<CampaignMapViewProps> = ({
                 >
                   W{world.worldNumber}
                 </Text>
-                {!isUnlocked && <Text style={styles.tabLockIcon}>🔒</Text>}
+                {!isUnlocked && <GlyphIcon name="lock" size={11} color="#6E7681" />}
               </TouchableOpacity>
             );
           })}
         </ScrollView>
       </View>
 
-      {/* World Map Canvas (Mario Style Overworld) */}
-      <View style={[styles.mapBoard, { borderColor: theme.primaryColor }]}>
+      {/* World Map Canvas */}
+      <View style={[styles.mapBoard, { borderTopWidth: 2, borderTopColor: theme.primaryColor }]}>
         {/* World Header Banner */}
         <View style={styles.worldHeaderBar}>
           <View style={styles.worldHeaderLeft}>
-            <Text style={styles.worldHeaderEmoji}>{currentWorld.banner}</Text>
+            <View style={styles.worldIconSocket}>
+              <GlyphIcon
+                name={getKingdomGlyph(currentWorld.id)}
+                size={20}
+                color={theme.highlightColor || theme.primaryColor}
+              />
+            </View>
             <View>
               <Text style={styles.worldHeaderTitle}>{currentWorld.name}</Text>
               <Text style={styles.worldHeaderTagline}>{currentWorld.tagline}</Text>
             </View>
           </View>
           <View style={styles.worldStarsBox}>
+            <GlyphIcon name="star" size={12} color="#D4A359" />
             <Text style={styles.starTotalText}>
-              ⭐{' '}
               {currentWorld.stages.reduce(
                 (sum, s) => sum + (progress.stageStars[s.id] || 0),
                 0
@@ -95,7 +107,7 @@ export const CampaignMapView: React.FC<CampaignMapViewProps> = ({
           </View>
         </View>
 
-        {/* Mario Style Linear / Winding Stage Path */}
+        {/* Winding Stage Path */}
         <View style={styles.stagePathContainer}>
           {currentWorld.stages.map((stage, idx) => {
             const isUnlocked = CampaignService.isStageUnlocked(stage.id, progress);
@@ -132,9 +144,9 @@ export const CampaignMapView: React.FC<CampaignMapViewProps> = ({
                 >
                   {/* Node Icon */}
                   {isBoss ? (
-                    <Text style={styles.bossNodeIcon}>🏰</Text>
+                    <GlyphIcon name="crown" size={20} color="#F8FAFC" />
                   ) : isTreasure ? (
-                    <Text style={styles.treasureNodeIcon}>🎁</Text>
+                    <GlyphIcon name="gem" size={18} color="#F8FAFC" />
                   ) : (
                     <Text style={styles.stageNumberText}>{stage.stageNumber}</Text>
                   )}
@@ -142,7 +154,7 @@ export const CampaignMapView: React.FC<CampaignMapViewProps> = ({
                   {/* Lock Indicator */}
                   {!isUnlocked && (
                     <View style={styles.nodeLockBadge}>
-                      <Text style={styles.nodeLockText}>🔒</Text>
+                      <GlyphIcon name="lock" size={10} color="#8B949E" />
                     </View>
                   )}
                 </TouchableOpacity>
@@ -155,15 +167,12 @@ export const CampaignMapView: React.FC<CampaignMapViewProps> = ({
                   {isUnlocked && (
                     <View style={styles.starsRow}>
                       {[1, 2, 3].map((starIdx) => (
-                        <Text
+                        <GlyphIcon
                           key={starIdx}
-                          style={[
-                            styles.starEmoji,
-                            { opacity: starIdx <= stars ? 1 : 0.25 },
-                          ]}
-                        >
-                          ⭐
-                        </Text>
+                          name="star"
+                          size={10}
+                          color={starIdx <= stars ? '#D4A359' : '#30363D'}
+                        />
                       ))}
                     </View>
                   )}
@@ -192,92 +201,91 @@ const styles = StyleSheet.create({
   worldTabPill: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#1E293B',
+    backgroundColor: '#161B22',
     paddingHorizontal: 12,
     paddingVertical: 7,
-    borderRadius: 20,
-    borderWidth: 1.5,
-    borderColor: '#334155',
-    gap: 5,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: '#30363D',
+    gap: 6,
   },
   worldTabPillSelected: {
-    backgroundColor: '#6366F1',
-    borderColor: '#818CF8',
+    backgroundColor: '#1F6FEB',
+    borderColor: '#58A6FF',
   },
   worldTabPillLocked: {
     opacity: 0.5,
-    borderColor: '#1E293B',
-  },
-  worldTabBanner: {
-    fontSize: 14,
+    borderColor: '#21262D',
   },
   worldTabName: {
-    color: '#94A3B8',
+    color: '#8B949E',
     fontSize: 12,
-    fontWeight: '800',
+    fontWeight: '700',
   },
   worldTabNameSelected: {
     color: '#FFFFFF',
   },
   worldTabNameLocked: {
-    color: '#64748B',
-  },
-  tabLockIcon: {
-    fontSize: 10,
+    color: '#6E7681',
   },
   mapBoard: {
-    backgroundColor: '#0F172A',
+    backgroundColor: '#161B22',
     marginHorizontal: 12,
-    borderRadius: 16,
-    borderWidth: 2,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: '#30363D',
     overflow: 'hidden',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.5,
-    shadowRadius: 10,
-    elevation: 6,
   },
   worldHeaderBar: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    backgroundColor: '#1E293B',
+    backgroundColor: '#0D1117',
     paddingHorizontal: 16,
     paddingVertical: 12,
     borderBottomWidth: 1,
-    borderBottomColor: '#334155',
+    borderBottomColor: '#21262D',
   },
   worldHeaderLeft: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
   },
-  worldHeaderEmoji: {
-    fontSize: 28,
+  worldIconSocket: {
+    width: 36,
+    height: 36,
+    borderRadius: 8,
+    backgroundColor: '#161B22',
+    borderWidth: 1,
+    borderColor: '#30363D',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   worldHeaderTitle: {
-    color: '#FFFFFF',
-    fontSize: 15,
-    fontWeight: '900',
-    letterSpacing: 0.5,
+    color: '#F0F6FC',
+    fontSize: 14.5,
+    fontWeight: '700',
   },
   worldHeaderTagline: {
-    color: '#94A3B8',
+    color: '#8B949E',
     fontSize: 11,
-    fontWeight: '600',
+    fontWeight: '500',
   },
   worldStarsBox: {
-    backgroundColor: '#0F172A',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    backgroundColor: '#161B22',
     paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 10,
+    paddingVertical: 5,
+    borderRadius: 6,
     borderWidth: 1,
-    borderColor: '#F59E0B',
+    borderColor: '#30363D',
   },
   starTotalText: {
-    color: '#F59E0B',
+    color: '#D4A359',
     fontSize: 12,
-    fontWeight: '800',
+    fontWeight: '700',
   },
   stagePathContainer: {
     flexDirection: 'row',
@@ -379,10 +387,7 @@ const styles = StyleSheet.create({
   },
   starsRow: {
     flexDirection: 'row',
-    marginTop: 2,
-  },
-  starEmoji: {
-    fontSize: 9,
-    marginHorizontal: 1,
+    gap: 3,
+    marginTop: 4,
   },
 });

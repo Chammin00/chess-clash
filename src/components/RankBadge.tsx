@@ -1,11 +1,35 @@
 import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import { MmrEngine } from '../services/mmrEngine';
+import { RankTier } from '../types/mmr';
+import { GlyphIcon, GlyphName } from './GlyphIcon';
 
 interface Props {
   mmr: number;
   size?: 'small' | 'medium' | 'large';
   showMmrText?: boolean;
+}
+
+function getTierGlyph(tier: RankTier): GlyphName {
+  switch (tier) {
+    case 'Bronze':
+    case 'Silver':
+    case 'Platinum':
+      return 'shield';
+    case 'Gold':
+    case 'Champion':
+      return 'trophy';
+    case 'Diamond':
+      return 'gem';
+    case 'Legend':
+    case 'Sage':
+      return 'star';
+    case 'Master':
+      return 'bolt';
+    case 'Grandmaster':
+    default:
+      return 'crown';
+  }
 }
 
 export const RankBadge: React.FC<Props> = ({ mmr, size = 'medium', showMmrText = true }) => {
@@ -17,10 +41,12 @@ export const RankBadge: React.FC<Props> = ({ mmr, size = 'medium', showMmrText =
 
   return (
     <View style={[styles.container, isSmall && styles.containerSmall, isLarge && styles.containerLarge]}>
-      <View style={[styles.badgeCircle, { borderColor: tierInfo.badgeColor }]}>
-        <Text style={[styles.icon, isSmall && styles.iconSmall, isLarge && styles.iconLarge]}>
-          {tierInfo.badgeIcon}
-        </Text>
+      <View style={[styles.badgeCircle, isSmall && styles.badgeCircleSmall, isLarge && styles.badgeCircleLarge, { borderColor: tierInfo.badgeColor }]}>
+        <GlyphIcon
+          name={getTierGlyph(tierInfo.tier)}
+          size={isSmall ? 13 : isLarge ? 20 : 16}
+          color={tierInfo.badgeColor}
+        />
       </View>
       <View style={styles.textContainer}>
         <Text style={[styles.tierName, { color: tierInfo.badgeColor }, isSmall && styles.textSmall]}>
@@ -40,41 +66,42 @@ const styles = StyleSheet.create({
   container: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: 'rgba(26, 32, 44, 0.85)',
-    borderRadius: 20,
-    paddingHorizontal: 12,
+    backgroundColor: '#161B22',
+    borderRadius: 8,
+    paddingHorizontal: 10,
     paddingVertical: 6,
     borderWidth: 1,
-    borderColor: '#4A5568',
+    borderColor: '#30363D',
   },
   containerSmall: {
     paddingHorizontal: 8,
     paddingVertical: 4,
-    borderRadius: 14,
+    borderRadius: 8,
   },
   containerLarge: {
-    paddingHorizontal: 16,
+    paddingHorizontal: 14,
     paddingVertical: 10,
-    borderRadius: 24,
+    borderRadius: 10,
   },
   badgeCircle: {
-    width: 34,
-    height: 34,
-    borderRadius: 17,
-    borderWidth: 2,
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    borderWidth: 1,
     justifyContent: 'center',
     alignItems: 'center',
-    backgroundColor: '#171923',
+    backgroundColor: '#0D1117',
     marginRight: 8,
   },
-  icon: {
-    fontSize: 18,
+  badgeCircleSmall: {
+    width: 26,
+    height: 26,
+    borderRadius: 13,
   },
-  iconSmall: {
-    fontSize: 14,
-  },
-  iconLarge: {
-    fontSize: 24,
+  badgeCircleLarge: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
   },
   textContainer: {
     justifyContent: 'center',
@@ -82,17 +109,17 @@ const styles = StyleSheet.create({
   tierName: {
     fontSize: 13,
     fontWeight: '700',
-    letterSpacing: 0.5,
+    letterSpacing: 0.3,
   },
   textSmall: {
     fontSize: 11,
   },
   mmrText: {
     fontSize: 11,
-    color: '#A0AEC0',
+    color: '#8B949E',
     fontWeight: '600',
   },
   mmrTextSmall: {
-    fontSize: 9,
+    fontSize: 9.5,
   },
 });

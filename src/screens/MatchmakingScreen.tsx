@@ -3,6 +3,7 @@ import { View, Text, StyleSheet, TouchableOpacity, ActivityIndicator } from 'rea
 import { RankBadge } from '../components/RankBadge';
 import { PlayerProfile } from '../types/mmr';
 import { MatchmakerService, OpponentMatchCandidate } from '../services/matchmakerService';
+import { GlyphIcon } from '../components/GlyphIcon';
 
 interface Props {
   playerProfile: PlayerProfile;
@@ -40,18 +41,17 @@ export const MatchmakingScreen: React.FC<Props> = ({
     if (!matchCandidate) return;
 
     const timer = setInterval(() => {
-      setCountdown(c => {
-        if (c <= 1) {
-          clearInterval(timer);
-          onMatchFound(matchCandidate);
-          return 0;
-        }
-        return c - 1;
-      });
+      setCountdown(c => (c > 0 ? c - 1 : 0));
     }, 1000);
 
     return () => clearInterval(timer);
-  }, [matchCandidate, onMatchFound]);
+  }, [matchCandidate]);
+
+  useEffect(() => {
+    if (matchCandidate && countdown === 0) {
+      onMatchFound(matchCandidate);
+    }
+  }, [matchCandidate, countdown, onMatchFound]);
 
   const searchTolerance = 40 + Math.min(250, seconds * 20);
 
@@ -61,37 +61,38 @@ export const MatchmakingScreen: React.FC<Props> = ({
         /* Searching State */
         <View style={styles.searchingBox}>
           <View style={styles.radarRing}>
-            <ActivityIndicator size="large" color="#38BDF8" />
+            <ActivityIndicator size="large" color="#58A6FF" />
           </View>
 
-          <Text style={styles.searchingTitle}>FINDING RIVAL...</Text>
+          <Text style={styles.searchingTitle}>Finding Opponent</Text>
           <Text style={styles.queueTimer}>
-            Time elapsed: 00:{seconds < 10 ? `0${seconds}` : seconds}
+            00:{seconds < 10 ? `0${seconds}` : seconds}
           </Text>
 
           <View style={styles.criteriaBox}>
             <Text style={styles.criteriaText}>
-              Target MMR: {playerProfile.mmr} (±{searchTolerance})
+              Target Rating · {playerProfile.mmr} MMR (±{searchTolerance})
             </Text>
-            <Text style={styles.criteriaSub}>Expanding search window for fast queue</Text>
+            <Text style={styles.criteriaSub}>Rift Duel matchmaking</Text>
           </View>
 
           <TouchableOpacity style={styles.cancelButton} onPress={onCancel}>
-            <Text style={styles.cancelText}>CANCEL QUEUE</Text>
+            <Text style={styles.cancelText}>Cancel</Text>
           </TouchableOpacity>
         </View>
       ) : (
         /* Match Found Splash */
         <View style={styles.matchFoundBox}>
           <View style={styles.matchFoundBanner}>
-            <Text style={styles.matchFoundText}>⚔️ MATCH FOUND! ⚔️</Text>
+            <GlyphIcon name="duel" size={16} color="#F0F6FC" />
+            <Text style={styles.matchFoundText}>Match Found</Text>
           </View>
 
           <View style={styles.versusRow}>
             {/* Player Side */}
             <View style={styles.sideCard}>
-              <View style={[styles.avatarCircle, { backgroundColor: '#2563EB' }]}>
-                <Text style={styles.avatarEmoji}>🧙‍♂️</Text>
+              <View style={[styles.avatarCircle, { borderColor: '#58A6FF' }]}>
+                <GlyphIcon name="user" size={22} color="#58A6FF" />
               </View>
               <Text numberOfLines={1} style={styles.sideName}>{playerProfile.name}</Text>
               <RankBadge mmr={playerProfile.mmr} size="small" />
@@ -103,8 +104,8 @@ export const MatchmakingScreen: React.FC<Props> = ({
 
             {/* Opponent Side */}
             <View style={styles.sideCard}>
-              <View style={[styles.avatarCircle, { backgroundColor: '#DC2626' }]}>
-                <Text style={styles.avatarEmoji}>👾</Text>
+              <View style={[styles.avatarCircle, { borderColor: '#C83E4D' }]}>
+                <GlyphIcon name="skull" size={22} color="#C83E4D" />
               </View>
               <Text numberOfLines={1} style={styles.sideName}>{matchCandidate.name}</Text>
               <RankBadge mmr={matchCandidate.mmr} size="small" />
@@ -113,7 +114,7 @@ export const MatchmakingScreen: React.FC<Props> = ({
 
           <View style={styles.countdownPill}>
             <Text style={styles.countdownText}>
-              Entering Arena in {countdown}s...
+              Starting in {countdown}s
             </Text>
           </View>
         </View>
@@ -125,7 +126,7 @@ export const MatchmakingScreen: React.FC<Props> = ({
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#0F172A',
+    backgroundColor: '#090D16',
     justifyContent: 'center',
     alignItems: 'center',
     padding: 20,
@@ -135,140 +136,144 @@ const styles = StyleSheet.create({
     width: '100%',
   },
   radarRing: {
-    width: 100,
-    height: 100,
-    borderRadius: 50,
-    borderWidth: 2,
-    borderColor: '#38BDF8',
+    width: 96,
+    height: 96,
+    borderRadius: 48,
+    borderWidth: 1,
+    borderColor: '#30363D',
     justifyContent: 'center',
     alignItems: 'center',
-    marginBottom: 24,
-    backgroundColor: 'rgba(56, 189, 248, 0.05)',
+    marginBottom: 22,
+    backgroundColor: '#161B22',
   },
   searchingTitle: {
-    color: '#F8FAFC',
+    color: '#F0F6FC',
     fontSize: 20,
-    fontWeight: '900',
-    letterSpacing: 1,
+    fontWeight: '800',
     marginBottom: 6,
   },
   queueTimer: {
-    color: '#94A3B8',
+    color: '#8B949E',
     fontSize: 14,
     fontWeight: '700',
     marginBottom: 20,
   },
   criteriaBox: {
-    backgroundColor: '#1E293B',
-    borderRadius: 12,
+    backgroundColor: '#161B22',
+    borderRadius: 10,
     paddingHorizontal: 16,
     paddingVertical: 12,
     borderWidth: 1,
-    borderColor: '#334155',
+    borderColor: '#30363D',
     alignItems: 'center',
-    marginBottom: 32,
+    marginBottom: 28,
     width: '100%',
     maxWidth: 320,
   },
   criteriaText: {
-    color: '#38BDF8',
-    fontSize: 12,
+    color: '#58A6FF',
+    fontSize: 12.5,
     fontWeight: '700',
   },
   criteriaSub: {
-    color: '#64748B',
-    fontSize: 10,
+    color: '#8B949E',
+    fontSize: 11,
     marginTop: 4,
   },
   cancelButton: {
-    borderWidth: 1.5,
-    borderColor: '#EF4444',
-    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: '#30363D',
+    borderRadius: 8,
     paddingHorizontal: 24,
-    paddingVertical: 12,
-    backgroundColor: 'rgba(239, 68, 68, 0.1)',
+    paddingVertical: 11,
+    backgroundColor: '#161B22',
   },
   cancelText: {
-    color: '#F87171',
-    fontSize: 12,
-    fontWeight: '800',
-    letterSpacing: 0.5,
+    color: '#C9D1D9',
+    fontSize: 13,
+    fontWeight: '600',
   },
   matchFoundBox: {
     width: '100%',
+    maxWidth: 420,
     alignItems: 'center',
   },
   matchFoundBanner: {
-    backgroundColor: '#059669',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    backgroundColor: '#161B22',
+    borderWidth: 1,
+    borderColor: '#30363D',
     borderRadius: 8,
-    paddingHorizontal: 20,
+    paddingHorizontal: 18,
     paddingVertical: 8,
-    marginBottom: 32,
+    marginBottom: 28,
   },
   matchFoundText: {
-    color: '#FFF',
-    fontSize: 16,
-    fontWeight: '900',
-    letterSpacing: 1,
+    color: '#F0F6FC',
+    fontSize: 15,
+    fontWeight: '800',
   },
   versusRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-around',
     width: '100%',
-    marginBottom: 36,
+    marginBottom: 32,
   },
   sideCard: {
-    backgroundColor: '#1E293B',
-    borderRadius: 16,
-    padding: 16,
+    backgroundColor: '#161B22',
+    borderRadius: 10,
+    padding: 14,
     alignItems: 'center',
-    width: 130,
+    width: 144,
     borderWidth: 1,
-    borderColor: '#334155',
+    borderColor: '#30363D',
   },
   avatarCircle: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
+    width: 46,
+    height: 46,
+    borderRadius: 10,
+    backgroundColor: '#0D1117',
+    borderWidth: 1,
     justifyContent: 'center',
     alignItems: 'center',
     marginBottom: 8,
   },
-  avatarEmoji: {
-    fontSize: 24,
-  },
   sideName: {
-    color: '#F8FAFC',
-    fontSize: 12,
+    color: '#F0F6FC',
+    fontSize: 12.5,
     fontWeight: '700',
     marginBottom: 8,
     textAlign: 'center',
   },
   vsBadge: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: '#D97706',
+    width: 38,
+    height: 38,
+    borderRadius: 8,
+    backgroundColor: '#0D1117',
+    borderWidth: 1,
+    borderColor: '#30363D',
     justifyContent: 'center',
     alignItems: 'center',
   },
   vsText: {
-    color: '#FFF',
-    fontSize: 14,
-    fontWeight: '900',
+    color: '#D4A359',
+    fontSize: 13,
+    fontWeight: '800',
   },
   countdownPill: {
-    backgroundColor: '#1E293B',
+    backgroundColor: '#161B22',
     paddingHorizontal: 16,
     paddingVertical: 8,
-    borderRadius: 20,
+    borderRadius: 8,
     borderWidth: 1,
-    borderColor: '#38BDF8',
+    borderColor: '#30363D',
   },
   countdownText: {
-    color: '#38BDF8',
-    fontSize: 12,
-    fontWeight: '800',
+    color: '#58A6FF',
+    fontSize: 12.5,
+    fontWeight: '700',
   },
 });

@@ -27,6 +27,16 @@ import { SpireRunOverModal } from './src/screens/SpireRunOverModal';
 import { SpireDeckViewModal } from './src/components/SpireDeckViewModal';
 import { GwentScreen } from './src/screens/GwentScreen';
 import { TurboTypeScreen } from './src/screens/TurboTypeScreen';
+import { AppFeedbackProvider, AppFeedback } from './src/components/AppFeedbackProvider';
+
+// 10 Kingdoms Chess Screens & Services
+import { ChessHubScreen } from './src/chess/screens/ChessHubScreen';
+import { ChessMatchmakingScreen } from './src/chess/screens/ChessMatchmakingScreen';
+import { ChessPlayScreen } from './src/chess/screens/ChessPlayScreen';
+import { CampaignWorldMapScreen } from './src/chess/screens/CampaignWorldMapScreen';
+import { ChessMMRService } from './src/chess/services/chessMMRService';
+import { ChessBotProfile, GameThemeId, PlayerChessProfile } from './src/chess/types';
+import { CampaignStage } from './src/chess/campaign/types';
 
 // Types & Services
 import { PlayerProfile } from './src/types/mmr';
@@ -69,12 +79,23 @@ type CurrentScreen =
   | 'spire_shop'
   | 'spire_event'
   | 'gwent'
-  | 'turbo_type';
+  | 'turbo_type'
+  | 'chess_hub'
+  | 'chess_matchmaking'
+  | 'chess_play'
+  | 'campaign_map';
 
 export default function App() {
   const [profile, setProfile] = useState<PlayerProfile | null>(null);
   const [battlePassState, setBattlePassState] = useState<BattlePassState | null>(null);
+  const [chessProfile, setChessProfile] = useState<PlayerChessProfile | null>(null);
   const [screen, setScreen] = useState<CurrentScreen>('lobby');
+
+  // 10 Kingdoms Chess state
+  const [activeChessTheme, setActiveChessTheme] = useState<GameThemeId>('ninjas');
+  const [activeChessBot, setActiveChessBot] = useState<ChessBotProfile | null>(null);
+  const [activeCampaignStage, setActiveCampaignStage] = useState<CampaignStage | null>(null);
+  const [isChessPassAndPlay, setIsChessPassAndPlay] = useState(false);
 
   // Selected Afro-Asian Warrior & Random Name Generator State
   const [selectedWarrior, setSelectedWarrior] = useState<WarriorProfile>(AFRO_ASIAN_WARRIORS[0]);
@@ -110,11 +131,13 @@ export default function App() {
       setProfile(p);
       const bp = await BattlePassService.getBattlePassState();
       setBattlePassState(bp);
+      const cp = await ChessMMRService.loadProfile();
+      setChessProfile(cp);
     }
     loadData();
   }, []);
 
-  if (!profile || !battlePassState) {
+  if (!profile || !battlePassState || !chessProfile) {
     return (
       <View style={styles.loadingContainer}>
         <ActivityIndicator size="large" color="#38BDF8" />
@@ -555,34 +578,109 @@ export default function App() {
     setActiveOpponent(null);
   };
 
-  return (
-    <SafeAreaView style={styles.container}>
-      <StatusBar style="light" />
+  const handleClaimVictoryOverdrive = async () => {
+    if (!matchResult || rewardDoubled) return;
+    const bonusGold = matchResult.goldEarned;
+    const updated: PlayerProfile = {
+      ...profile,
+      gold: profile.gold + bonusGold,
+    };
+    setProfile(updated);
+    setRewardDoubled(true);
+    await StorageService.saveProfile(updated);
+    GameStudioEngine.playSfx('gold_gain');
+    AppFeedback.notify(
+      'Overdrive Bonus Claimed',
+      `Extracted +${bonusGold} bonus Gold from the Rift Core!`,
+      'success'
+    );
+  };
 
-      {/* Main Lobby / Naraka-Style Hero Showcase Chamber */}
-      {screen === 'lobby' && (
-        <LobbyScreen
-          profile={profile}
-          selectedWarrior={selectedWarrior}
-          customWarriorName={customWarriorName}
-          onSelectWarrior={(w) => {
-            setSelectedWarrior(w);
-            setCustomWarriorName(w.name);
-          }}
-          onRandomizeName={() => {
-            const generated = generateRandomWarriorName(selectedWarrior.id);
-            setCustomWarriorName(generated.fullName);
-          }}
-          onStartSpireRun={handleStartSpireRun}
-          onFindMatch={handleFindMatch}
-          onOpenDeck={() => setScreen('deck')}
-          onOpenLeaderboard={() => setScreen('leaderboard')}
-          onOpenShop={() => setScreen('shop')}
-          onOpenBattlePass={() => setScreen('battlepass')}
-          onOpenGwent={() => setScreen('gwent')}
-          onOpenTurboType={() => setScreen('turbo_type')}
-        />
-      )}
+  // ==========================================
+  // 10 KINGDOMS CHESS HANDLERS
+  // ==========================================
+  const handleStartChessRanked = (themeId: GameThemeId) => {
+    setActiveChessTheme(themeId);
+    setScreen('chess_matchmaking');
+  };
+
+  const handleStartChessPractice = (
+    themeId: GameThemeId,
+    engine: 'stockfish' | 'maia' | 'alphazero',
+    botMmr: number
+  ) => {
+    setActiveChessTheme(themeId);
+    setActiveCampaignStage(null);
+    setActiveChessBot({
+      id: `practice_${engine}_${botMmr}`,
+      name: `${engine.toUpperCase()} Bot`,
+      avatar: engine === 'maia' ? '🧠' : engine === 'alphazero' ? '🤖' : '⚡',
+      country: 'AI Grid',
+      mmr: botMmr,
+      engine,
+      targetDepth: engine === 'stockfish' ? (botMmr > 2000 ? 4 : botMmr > 1400 ? 3 : 2) : 3,
+      blunderRate: engine === 'maia' ? Math.max(0, 0.35 - (botMmr / 2600) * 0.35) : 0,
+      playstyle: 'Adaptive',
+      quote: `Trained to replicate ${engine.toUpperCase()} architecture.`,
+    });
+    setIsChessPassAndPlay(false);
+    setScreen('chess_play');
+  };
+
+  const handleStartChessPassAndPlay = (themeId: GameThemeId) => {
+    setActiveChessTheme(themeId);
+    setActiveCampaignStage(null);
+    setActiveChessBot({
+      id: 'local_player_2',
+      name: 'Player 2',
+      avatar: '⚔️',
+      country: 'Local',
+      mmr: 1000,
+      engine: 'stockfish',
+      targetDepth: 1,
+      blunderRate: 0,
+      playstyle: 'Tactical',
+      quote: 'Pass & play opponent',
+    });
+    setIsChessPassAndPlay(true);
+    setScreen('chess_play');
+  };
+
+  const handleRefreshChessProfile = async () => {
+    const cp = await ChessMMRService.loadProfile();
+    setChessProfile(cp);
+  };
+
+  return (
+    <AppFeedbackProvider>
+      <SafeAreaView style={styles.container}>
+        <StatusBar style="light" />
+
+        {/* Main Lobby / 5-Game Arcade & Warrior Chamber */}
+        {screen === 'lobby' && (
+          <LobbyScreen
+            profile={profile}
+            selectedWarrior={selectedWarrior}
+            customWarriorName={customWarriorName}
+            onSelectWarrior={(w) => {
+              setSelectedWarrior(w);
+              setCustomWarriorName(w.name);
+            }}
+            onRandomizeName={() => {
+              const generated = generateRandomWarriorName(selectedWarrior.id);
+              setCustomWarriorName(generated.fullName);
+            }}
+            onStartSpireRun={handleStartSpireRun}
+            onOpenChess={() => setScreen('chess_hub')}
+            onFindMatch={handleFindMatch}
+            onOpenDeck={() => setScreen('deck')}
+            onOpenLeaderboard={() => setScreen('leaderboard')}
+            onOpenShop={() => setScreen('shop')}
+            onOpenBattlePass={() => setScreen('battlepass')}
+            onOpenGwent={() => setScreen('gwent')}
+            onOpenTurboType={() => setScreen('turbo_type')}
+          />
+        )}
 
       {/* Spire Map Screen */}
       {screen === 'spire_map' && spireRun && (
@@ -762,6 +860,78 @@ export default function App() {
         />
       )}
 
+      {/* 10 Kingdoms Chess Hub & Campaign */}
+      {screen === 'chess_hub' && chessProfile && (
+        <ChessHubScreen
+          profile={chessProfile}
+          selectedThemeId={activeChessTheme}
+          onSelectTheme={(t) => setActiveChessTheme(t)}
+          onStartRankedMatch={handleStartChessRanked}
+          onStartPracticeMatch={handleStartChessPractice}
+          onStartPassAndPlay={handleStartChessPassAndPlay}
+          onOpenCampaign={() => setScreen('campaign_map')}
+          onBackToMainMenu={() => setScreen('lobby')}
+        />
+      )}
+
+      {screen === 'campaign_map' && (
+        <CampaignWorldMapScreen
+          onStartStageBattle={(stage, worldId) => {
+            setActiveCampaignStage(stage);
+            setActiveChessTheme(worldId);
+            setActiveChessBot(stage.opponent);
+            setIsChessPassAndPlay(false);
+            setScreen('chess_play');
+          }}
+          onBack={() => setScreen('chess_hub')}
+        />
+      )}
+
+      {screen === 'chess_matchmaking' && chessProfile && (
+        <ChessMatchmakingScreen
+          themeId={activeChessTheme}
+          profile={chessProfile}
+          onOpponentFound={(opp) => {
+            setActiveCampaignStage(null);
+            setActiveChessBot(opp);
+            setIsChessPassAndPlay(false);
+            setScreen('chess_play');
+          }}
+          onCancel={() => setScreen('chess_hub')}
+        />
+      )}
+
+      {screen === 'chess_play' && activeChessBot && (
+        <ChessPlayScreen
+          themeId={activeChessTheme}
+          opponent={activeChessBot}
+          playerName={profile.name}
+          playerMmr={chessProfile.themeStats[activeChessTheme]?.mmr ?? chessProfile.overallMmr}
+          isPassAndPlay={isChessPassAndPlay}
+          campaignStage={activeCampaignStage || undefined}
+          onGameEnd={async () => {
+            await handleRefreshChessProfile();
+            if (activeCampaignStage) {
+              setScreen('campaign_map');
+              setActiveCampaignStage(null);
+            } else {
+              setScreen('chess_hub');
+            }
+            setActiveChessBot(null);
+          }}
+          onExit={async () => {
+            await handleRefreshChessProfile();
+            if (activeCampaignStage) {
+              setScreen('campaign_map');
+              setActiveCampaignStage(null);
+            } else {
+              setScreen('chess_hub');
+            }
+            setActiveChessBot(null);
+          }}
+        />
+      )}
+
       {/* Active Spire Deck Inspector Modal */}
       {spireRun && (
         <SpireDeckViewModal
@@ -794,10 +964,11 @@ export default function App() {
         visible={showResultModal}
         result={matchResult}
         rewardDoubled={rewardDoubled}
-        onWatchAdForDoubleRewards={() => {}}
+        onWatchAdForDoubleRewards={handleClaimVictoryOverdrive}
         onContinue={handleCloseResultModal}
       />
-    </SafeAreaView>
+      </SafeAreaView>
+    </AppFeedbackProvider>
   );
 }
 

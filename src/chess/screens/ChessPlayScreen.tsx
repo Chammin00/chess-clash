@@ -5,7 +5,6 @@ import {
   Text,
   TouchableOpacity,
   Modal,
-  Alert,
 } from 'react-native';
 import {
   ChessBotProfile,
@@ -29,10 +28,14 @@ import { CampaignStage, PowerupItemId } from '../campaign/types';
 import { CampaignService } from '../campaign/campaignService';
 import { CampaignInventoryBar } from '../components/CampaignInventoryBar';
 import { ChessAudio } from '../services/chessAudioService';
+import { AppFeedback } from '../../components/AppFeedbackProvider';
+import { GlyphIcon } from '../../components/GlyphIcon';
 
 interface ChessPlayScreenProps {
   themeId: GameThemeId;
   opponent: ChessBotProfile;
+  playerName?: string;
+  playerMmr?: number;
   isPassAndPlay?: boolean;
   campaignStage?: CampaignStage;
   onGameEnd: () => void;
@@ -42,6 +45,8 @@ interface ChessPlayScreenProps {
 export const ChessPlayScreen: React.FC<ChessPlayScreenProps> = ({
   themeId,
   opponent,
+  playerName = 'Commander',
+  playerMmr = 1000,
   isPassAndPlay = false,
   campaignStage,
   onGameEnd,
@@ -50,11 +55,14 @@ export const ChessPlayScreen: React.FC<ChessPlayScreenProps> = ({
   const theme = THEME_CONFIGS[themeId];
   const [gameState, setGameState] = useState<ChessGameState>(() => new ChessGameState(themeId));
   const [stateHistory, setStateHistory] = useState<ChessGameState[]>([]);
+  const stateHistoryRef = useRef<ChessGameState[]>([]);
   const [selectedPos, setSelectedPos] = useState<Position | null>(null);
   const [validMoves, setValidMoves] = useState<Move[]>([]);
   const [lastMove, setLastMove] = useState<Move | null>(null);
   const [isAiThinking, setIsAiThinking] = useState(false);
   const [evaluation, setEvaluation] = useState(0);
+  const [aegisShieldActive, setAegisShieldActive] = useState(false);
+  const aegisShieldRef = useRef(false);
 
   // Campaign Powerups & State
   const [campaignInventory, setCampaignInventory] = useState<Record<PowerupItemId, number>>({
@@ -131,7 +139,9 @@ export const ChessPlayScreen: React.FC<ChessPlayScreenProps> = ({
       }
 
       if (selectedMove) {
-        setStateHistory((prev) => [...prev, gameState.clone()]);
+        const nextHistory = [...stateHistoryRef.current, gameState.clone()];
+        stateHistoryRef.current = nextHistory;
+        setStateHistory(nextHistory);
         const nextState = gameState.clone();
         nextState.makeMove(selectedMove);
         setGameState(nextState);
@@ -165,6 +175,29 @@ export const ChessPlayScreen: React.FC<ChessPlayScreenProps> = ({
         title = 'VICTORY!';
         desc = `Checkmate! You conquered ${opponent.name}'s realm.`;
         ChessAudio.playVictory();
+      } else if (aegisShieldRef.current && stateHistoryRef.current.length >= 1) {
+        // Aegis Barrier absorbs incoming checkmate and rewinds 1 full turn
+        aegisShieldRef.current = false;
+        setAegisShieldActive(false);
+        const history = stateHistoryRef.current;
+        const targetIndex = Math.max(0, history.length - 2);
+        const restored = history[targetIndex].clone();
+        const trimmedHistory = history.slice(0, targetIndex);
+        stateHistoryRef.current = trimmedHistory;
+        setStateHistory(trimmedHistory);
+        setGameState(restored);
+        setSelectedPos(null);
+        setValidMoves([]);
+        setLastMove(restored.moveHistory[restored.moveHistory.length - 1] || null);
+        setEvaluation(StockfishModel.evaluate(restored));
+        setHintBanner('Aegis Barrier absorbed checkmate — rewound 1 full turn!');
+        ChessAudio.playRewind();
+        AppFeedback.notify(
+          'Aegis Barrier Triggered',
+          'Checkmate averted! Time rewound 1 full turn.',
+          'success'
+        );
+        return;
       } else {
         result = 'loss';
         title = 'DEFEAT';
@@ -286,7 +319,9 @@ export const ChessPlayScreen: React.FC<ChessPlayScreenProps> = ({
 
   const executeMove = (move: Move) => {
     setHintBanner(null);
-    setStateHistory((prev) => [...prev, gameState.clone()]);
+    const nextHistory = [...stateHistoryRef.current, gameState.clone()];
+    stateHistoryRef.current = nextHistory;
+    setStateHistory(nextHistory);
     const nextState = gameState.clone();
     nextState.makeMove(move);
     setGameState(nextState);
@@ -297,7 +332,7 @@ export const ChessPlayScreen: React.FC<ChessPlayScreenProps> = ({
     const newEval = StockfishModel.evaluate(nextState);
     setEvaluation(newEval);
 
-    // Game Studio Procedural Audio & Kinesthetics
+    // Game Studio Tactile Haptics
     if (move.captured) {
       ChessAudio.playCapture();
     } else {
@@ -315,7 +350,7 @@ export const ChessPlayScreen: React.FC<ChessPlayScreenProps> = ({
 
     if (itemId === 'undo_one') {
       if (stateHistory.length === 0) {
-        Alert.alert('No Moves to Undo', 'No moves have been made yet.');
+        AppFeedback.notify('No Moves to Undo', 'No moves have been made yet.', 'warning');
         return;
       }
       const canUse = await CampaignService.useItem('undo_one');
@@ -327,21 +362,23 @@ export const ChessPlayScreen: React.FC<ChessPlayScreenProps> = ({
       const revertSteps = gameState.turn === playerColor && stateHistory.length >= 2 ? 2 : 1;
       const targetIndex = Math.max(0, stateHistory.length - revertSteps);
       const restored = stateHistory[targetIndex].clone();
+      const trimmed = stateHistory.slice(0, targetIndex);
 
-      setStateHistory((prev) => prev.slice(0, targetIndex));
+      stateHistoryRef.current = trimmed;
+      setStateHistory(trimmed);
       setGameState(restored);
       setSelectedPos(null);
       setValidMoves([]);
       setLastMove(restored.moveHistory[restored.moveHistory.length - 1] || null);
       setEvaluation(StockfishModel.evaluate(restored));
       ChessAudio.playRewind();
-      Alert.alert('⌛ Hourglass of Time', 'Time reversed! Your last move was redone.');
+      AppFeedback.notify('Hourglass of Time', 'Time reversed! Your last move was redone.', 'info');
       return;
     }
 
     if (itemId === 'revert_ten') {
       if (stateHistory.length === 0) {
-        Alert.alert('No Moves to Revert', 'No moves recorded yet.');
+        AppFeedback.notify('No Moves to Revert', 'No moves recorded yet.', 'warning');
         return;
       }
       const canUse = await CampaignService.useItem('revert_ten');
@@ -353,15 +390,21 @@ export const ChessPlayScreen: React.FC<ChessPlayScreenProps> = ({
       // Revert up to 10 half moves (5 full turns)
       const targetIndex = Math.max(0, stateHistory.length - 10);
       const restored = stateHistory[targetIndex].clone();
+      const trimmed = stateHistory.slice(0, targetIndex);
 
-      setStateHistory((prev) => prev.slice(0, targetIndex));
+      stateHistoryRef.current = trimmed;
+      setStateHistory(trimmed);
       setGameState(restored);
       setSelectedPos(null);
       setValidMoves([]);
       setLastMove(restored.moveHistory[restored.moveHistory.length - 1] || null);
       setEvaluation(StockfishModel.evaluate(restored));
       ChessAudio.playRewind();
-      Alert.alert('🌀 Chronos Rewind', `Time leaped backward ${stateHistory.length - targetIndex} half-moves!`);
+      AppFeedback.notify(
+        'Chronos Rewind',
+        `Time leaped backward ${stateHistory.length - targetIndex} half-moves!`,
+        'info'
+      );
       return;
     }
 
@@ -396,7 +439,7 @@ export const ChessPlayScreen: React.FC<ChessPlayScreenProps> = ({
       }
 
       if (!enemyPawnPos) {
-        Alert.alert('No Enemy Pawns', 'The opponent has no pawns left to smite.');
+        AppFeedback.notify('No Enemy Pawns', 'The opponent has no pawns left to smite.', 'warning');
         return;
       }
 
@@ -410,17 +453,38 @@ export const ChessPlayScreen: React.FC<ChessPlayScreenProps> = ({
       next.board[enemyPawnPos.row][enemyPawnPos.col] = null;
       setGameState(next);
       setEvaluation(StockfishModel.evaluate(next));
-      Alert.alert('⚡ Thunderbolt Smite', 'An opposing pawn was struck by divine lightning and vanished!');
+      AppFeedback.notify('Thunderbolt Smite', 'An opposing pawn vanished in a flash of lightning!', 'success');
       return;
     }
 
     if (itemId === 'king_shield') {
+      if (aegisShieldRef.current) {
+        AppFeedback.notify('Aegis Already Armed', 'Your King already holds an active Aegis Barrier.', 'info');
+        return;
+      }
       const canUse = await CampaignService.useItem('king_shield');
       if (!canUse) return;
 
       setCampaignInventory((prev) => ({ ...prev, king_shield: Math.max(0, prev.king_shield - 1) }));
       setItemsUsedCount((c) => c + 1);
-      Alert.alert('🛡️ Aegis Barrier', 'Your King is granted celestial protection!');
+      aegisShieldRef.current = true;
+      setAegisShieldActive(true);
+
+      if (gameState.isKingInCheck(playerColor)) {
+        const escape = StockfishModel.searchBestMove(gameState, 3, 600);
+        if (escape.bestMove) {
+          const san = gameState.formatSAN(escape.bestMove);
+          setHintBanner(`Aegis Check Escape: ${san} (Checkmate Shield Armed)`);
+          setSelectedPos(escape.bestMove.from);
+          setValidMoves([escape.bestMove]);
+        }
+      }
+
+      AppFeedback.notify(
+        'Aegis Barrier Armed',
+        'Checkmate shield active: if checkmated, time automatically rewinds 1 full turn!',
+        'success'
+      );
       return;
     }
   };
@@ -436,32 +500,32 @@ export const ChessPlayScreen: React.FC<ChessPlayScreenProps> = ({
   };
 
   const handleSurrender = () => {
-    Alert.alert('Surrender Match?', 'Are you sure you want to concede this ranked battle?', [
-      { text: 'Cancel', style: 'cancel' },
-      {
-        text: 'Concede',
-        style: 'destructive',
-        onPress: async () => {
-          if (!isPassAndPlay) {
-            const record = await ChessMMRService.recordMatchResult(
-              themeId,
-              opponent,
-              'loss',
-              gameState.moveHistory.length
-            );
-            setGameOverResult({
-              result: 'loss',
-              title: 'CONCEDED',
-              description: 'You surrendered the battlefield.',
-              mmrDelta: record.mmrDelta,
-              newMmr: record.newMmr,
-            });
-          } else {
-            onExit();
-          }
-        },
+    AppFeedback.confirm({
+      title: 'Surrender Match?',
+      message: 'Are you sure you want to concede this battle?',
+      confirmLabel: 'Concede',
+      cancelLabel: 'Cancel',
+      destructive: true,
+      onConfirm: async () => {
+        if (!isPassAndPlay) {
+          const record = await ChessMMRService.recordMatchResult(
+            themeId,
+            opponent,
+            'loss',
+            gameState.moveHistory.length
+          );
+          setGameOverResult({
+            result: 'loss',
+            title: 'CONCEDED',
+            description: 'You surrendered the battlefield.',
+            mmrDelta: record.mmrDelta,
+            newMmr: record.newMmr,
+          });
+        } else {
+          onExit();
+        }
       },
-    ]);
+    });
   };
 
   const capturedPieces = gameState.getCapturedPieces();
@@ -471,23 +535,23 @@ export const ChessPlayScreen: React.FC<ChessPlayScreenProps> = ({
       {/* Top Bar Navigation */}
       <View style={styles.topNav}>
         <TouchableOpacity style={styles.exitBtn} onPress={onExit}>
-          <Text style={styles.exitBtnText}>‹ Leave</Text>
+          <GlyphIcon name="back" size={14} color="#94A3B8" />
+          <Text style={styles.exitBtnText}>Leave</Text>
         </TouchableOpacity>
         <View style={styles.topTitleBox}>
-          <Text style={styles.topTitleText}>
-            {theme.factionBanner} {theme.name}
-          </Text>
+          <Text style={styles.topTitleText}>{theme.name}</Text>
         </View>
         <TouchableOpacity style={styles.surrenderBtn} onPress={handleSurrender}>
-          <Text style={styles.surrenderBtnText}>🏳️ Resign</Text>
+          <GlyphIcon name="flag" size={14} color="#F87171" />
+          <Text style={styles.surrenderBtnText}>Resign</Text>
         </TouchableOpacity>
       </View>
 
       {/* Game Header (Players, Stockfish Eval Bar, Captured pieces) */}
       <ChessGameHeader
         theme={theme}
-        playerName="Commander"
-        playerMmr={1000}
+        playerName={playerName}
+        playerMmr={playerMmr}
         playerAvatar="👑"
         opponentName={isPassAndPlay ? 'Player 2 (Black)' : opponent.name}
         opponentMmr={opponent.mmr}
@@ -549,6 +613,12 @@ export const ChessPlayScreen: React.FC<ChessPlayScreenProps> = ({
         >
           {gameState.status.toUpperCase().replace('_', ' ')}
         </Text>
+        {aegisShieldActive && (
+          <View style={styles.aegisPill}>
+            <GlyphIcon name="shield" size={11} color="#38BDF8" />
+            <Text style={styles.aegisPillText}>AEGIS ARMED</Text>
+          </View>
+        )}
         {isAiThinking && (
           <Text style={styles.aiCalculatingText}>
             • {opponent.engine.toUpperCase()} calculating moves...
@@ -621,15 +691,12 @@ export const ChessPlayScreen: React.FC<ChessPlayScreenProps> = ({
                 {campaignStage && campaignClearInfo && (
                   <View style={styles.campaignStarCrownsRow}>
                     {[1, 2, 3].map((sIdx) => (
-                      <Text
+                      <View
                         key={sIdx}
-                        style={[
-                          styles.bigStarCrown,
-                          { opacity: sIdx <= campaignClearInfo.starsEarned ? 1 : 0.25 },
-                        ]}
+                        style={{ opacity: sIdx <= campaignClearInfo.starsEarned ? 1 : 0.25 }}
                       >
-                        ⭐
-                      </Text>
+                        <GlyphIcon name="star" size={30} color="#F59E0B" />
+                      </View>
                     ))}
                   </View>
                 )}
@@ -639,14 +706,20 @@ export const ChessPlayScreen: React.FC<ChessPlayScreenProps> = ({
                 {/* Campaign Unlocks & Gold Banner */}
                 {campaignStage && campaignClearInfo && (
                   <View style={styles.campaignRewardSummary}>
-                    <Text style={styles.rewardSummaryGold}>
-                      🪙 +{campaignClearInfo.goldEarned} Gold Collected
-                    </Text>
+                    <View style={styles.rewardGoldRow}>
+                      <GlyphIcon name="gold" size={15} color="#F59E0B" />
+                      <Text style={styles.rewardSummaryGold}>
+                        +{campaignClearInfo.goldEarned} Gold Collected
+                      </Text>
+                    </View>
                     {campaignClearInfo.newWorldUnlocked && (
                       <View style={styles.worldUnlockedBanner}>
-                        <Text style={styles.worldUnlockedTitle}>
-                          🌟 NEW KINGDOM UNLOCKED!
-                        </Text>
+                        <View style={styles.worldUnlockedTitleRow}>
+                          <GlyphIcon name="crown" size={14} color="#F0ABFC" />
+                          <Text style={styles.worldUnlockedTitle}>
+                            NEW KINGDOM UNLOCKED!
+                          </Text>
+                        </View>
                         <Text style={styles.worldUnlockedSub}>
                           The gate to World {campaignClearInfo.newWorldUnlocked.toUpperCase()} has opened!
                         </Text>
@@ -712,13 +785,17 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingTop: 8,
     paddingBottom: 6,
-    backgroundColor: '#0F172A',
+    backgroundColor: '#0D1117',
     borderBottomWidth: 1,
-    borderBottomColor: '#1E293B',
+    borderBottomColor: '#21262D',
   },
   exitBtn: {
-    paddingVertical: 6,
-    paddingHorizontal: 8,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingVertical: 8,
+    paddingHorizontal: 10,
+    minHeight: 40,
   },
   exitBtnText: {
     color: '#94A3B8',
@@ -734,8 +811,29 @@ const styles = StyleSheet.create({
     fontWeight: '900',
   },
   surrenderBtn: {
-    paddingVertical: 6,
-    paddingHorizontal: 8,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingVertical: 8,
+    paddingHorizontal: 10,
+    minHeight: 40,
+  },
+  aegisPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    marginLeft: 10,
+    backgroundColor: 'rgba(56, 189, 248, 0.14)',
+    borderWidth: 1,
+    borderColor: '#38BDF8',
+    borderRadius: 6,
+    paddingHorizontal: 7,
+    paddingVertical: 2,
+  },
+  aegisPillText: {
+    color: '#38BDF8',
+    fontSize: 9,
+    fontWeight: '900',
   },
   surrenderBtnText: {
     color: '#F87171',
@@ -921,6 +1019,11 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: '#334155',
   },
+  rewardGoldRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
   rewardSummaryGold: {
     color: '#F59E0B',
     fontSize: 14,
@@ -935,6 +1038,11 @@ const styles = StyleSheet.create({
     marginTop: 8,
     alignItems: 'center',
     width: '100%',
+  },
+  worldUnlockedTitleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
   },
   worldUnlockedTitle: {
     color: '#F0ABFC',

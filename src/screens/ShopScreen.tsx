@@ -5,13 +5,14 @@ import {
   StyleSheet,
   TouchableOpacity,
   ScrollView,
-  Alert,
 } from 'react-native';
 import { PlayerProfile } from '../types/mmr';
 import { DailyDealItem, CrateOpeningResult } from '../types/monetization';
 import { IAP_PRODUCTS, CRATE_CONFIGS, INITIAL_DAILY_DEALS } from '../config/monetization';
 import { MonetizationService } from '../services/monetizationService';
 import { CrateOpeningModal } from '../components/CrateOpeningModal';
+import { AppFeedback } from '../components/AppFeedbackProvider';
+import { GlyphIcon } from '../components/GlyphIcon';
 
 interface Props {
   profile: PlayerProfile;
@@ -44,9 +45,9 @@ export const ShopScreen: React.FC<Props> = ({
 
     if (res.success) {
       onProfileUpdate(res.updatedProfile);
-      Alert.alert('Purchase Successful! 🎉', res.message);
+      AppFeedback.notify('Purchase Successful', res.message, 'success');
     } else {
-      Alert.alert('Purchase Failed', res.message);
+      AppFeedback.notify('Purchase Failed', res.message, 'danger');
     }
   };
 
@@ -58,7 +59,7 @@ export const ShopScreen: React.FC<Props> = ({
 
     if (res.success) {
       onProfileUpdate(res.updatedProfile);
-      Alert.alert('Vault Smashed! 💰', `You claimed ${res.gemsAwarded} Gems for $1.99!`);
+      AppFeedback.notify('Vault Smashed', `You claimed ${res.gemsAwarded} Gems for $1.99.`, 'success');
     }
   };
 
@@ -73,7 +74,7 @@ export const ShopScreen: React.FC<Props> = ({
       setActiveCrateResult(res.result);
       setCrateModalVisible(true);
     } else {
-      Alert.alert('Cannot Open Crate', res.error || 'Failed to open crate.');
+      AppFeedback.notify('Cannot Open Crate', res.error || 'Failed to open crate.', 'warning');
     }
   };
 
@@ -88,9 +89,9 @@ export const ShopScreen: React.FC<Props> = ({
       setDailyDeals((prev) =>
         prev.map((d) => (d.id === deal.id ? { ...d, purchased: true } : d))
       );
-      Alert.alert('Offer Claimed! 🎁', `Unlocked ${deal.title}!`);
+      AppFeedback.notify('Offer Claimed', `Unlocked ${deal.title}!`, 'success');
     } else {
-      Alert.alert('Insufficient Balance', res.error || 'Cannot purchase deal.');
+      AppFeedback.notify('Insufficient Balance', res.error || 'Cannot purchase deal.', 'warning');
     }
   };
 
@@ -103,16 +104,17 @@ export const ShopScreen: React.FC<Props> = ({
       {/* Top Bar */}
       <View style={styles.topBar}>
         <TouchableOpacity style={styles.backBtn} onPress={onBack}>
-          <Text style={styles.backText}>‹ BACK</Text>
+          <GlyphIcon name="back" size={14} color="#8B949E" />
+          <Text style={styles.backText}>Lobby</Text>
         </TouchableOpacity>
-        <Text style={styles.title}>EMPORIUM & TREASURY</Text>
+        <Text style={styles.title}>Treasury</Text>
         <View style={styles.currencies}>
           <View style={styles.currencyPill}>
-            <Text style={styles.curIcon}>🪙</Text>
+            <GlyphIcon name="gold" size={12} color="#D4A359" style={{ marginRight: 4 }} />
             <Text style={styles.curAmount}>{profile.gold}</Text>
           </View>
           <View style={styles.currencyPill}>
-            <Text style={styles.curIcon}>💎</Text>
+            <GlyphIcon name="gem" size={12} color="#58A6FF" style={{ marginRight: 4 }} />
             <Text style={styles.curAmount}>{profile.gems}</Text>
           </View>
         </View>
@@ -126,15 +128,22 @@ export const ShopScreen: React.FC<Props> = ({
             style={[styles.tabItem, activeTab === tab && styles.tabItemActive]}
             onPress={() => setActiveTab(tab)}
           >
-            <Text style={[styles.tabText, activeTab === tab && styles.tabTextActive]}>
-              {tab === 'deals'
-                ? '⚡ DEALS'
-                : tab === 'gems'
-                ? '💎 GEMS'
-                : tab === 'crates'
-                ? '📦 CRATES'
-                : '🎁 SUPPLY'}
-            </Text>
+            <View style={styles.tabInner}>
+              <GlyphIcon
+                name={tab === 'deals' ? 'bolt' : tab === 'gems' ? 'gem' : tab === 'crates' ? 'shop' : 'star'}
+                size={12}
+                color={activeTab === tab ? '#58A6FF' : '#8B949E'}
+              />
+              <Text style={[styles.tabText, activeTab === tab && styles.tabTextActive]}>
+                {tab === 'deals'
+                  ? 'Deals'
+                  : tab === 'gems'
+                  ? 'Gems'
+                  : tab === 'crates'
+                  ? 'Crates'
+                  : 'Supply'}
+              </Text>
+            </View>
           </TouchableOpacity>
         ))}
       </View>
@@ -147,19 +156,21 @@ export const ShopScreen: React.FC<Props> = ({
             {!profile.starterPackPurchased && (
               <View style={styles.starterCard}>
                 <View style={styles.starterTag}>
-                  <Text style={styles.starterTagText}>85% OFF • LIMITED TIME STARTER PACK</Text>
+                  <Text style={styles.starterTagText}>Starter Bundle</Text>
                 </View>
-                <Text style={styles.starterIcon}>⚡</Text>
+                <View style={{ marginBottom: 8 }}>
+                  <GlyphIcon name="bolt" size={26} color="#D4A359" />
+                </View>
                 <Text style={styles.starterTitle}>Grandmaster Starter Bundle</Text>
                 <Text style={styles.starterDesc}>
-                  500 Radiant Gems + 2,500 Gold + Guaranteed Epic Dawn Valkyrie Card + Legendary Gold Avatar Crest!
+                  500 Gems, 2,500 Gold, Dawn Valkyrie unit card, and Gold Avatar Crest.
                 </Text>
                 <TouchableOpacity
                   disabled={isProcessing}
                   style={styles.buyStarterBtn}
                   onPress={() => handleBuyProduct('com.aether.starter_pack')}
                 >
-                  <Text style={styles.buyStarterBtnText}>CLAIM STARTER PACK ($1.99)</Text>
+                  <Text style={styles.buyStarterBtnText}>Claim Starter Bundle ($1.99)</Text>
                 </TouchableOpacity>
               </View>
             )}
@@ -167,11 +178,13 @@ export const ShopScreen: React.FC<Props> = ({
             {/* Piggy Bank / Spire Vault */}
             <View style={styles.piggyCard}>
               <View style={styles.piggyHeader}>
-                <Text style={styles.piggyIcon}>🏺</Text>
+                <View style={{ marginRight: 12 }}>
+                  <GlyphIcon name="gem" size={24} color="#58A6FF" />
+                </View>
                 <View style={styles.piggyTextContainer}>
-                  <Text style={styles.piggyTitle}>The Spire Treasury Vault</Text>
+                  <Text style={styles.piggyTitle}>Citadel Vault</Text>
                   <Text style={styles.piggySub}>
-                    Gems saved from your battles: {piggyGems} / 500
+                    Saved gems: {piggyGems} / 500
                   </Text>
                 </View>
               </View>
@@ -190,35 +203,40 @@ export const ShopScreen: React.FC<Props> = ({
               >
                 <Text style={styles.smashPiggyText}>
                   {isPiggyFull
-                    ? `SMASH VAULT FOR 500 💎 ($1.99)`
-                    : `SMASH VAULT FOR ${piggyGems} 💎 ($1.99)`}
+                    ? `Unlock Vault · 500 Gems ($1.99)`
+                    : `Unlock Vault · ${piggyGems} Gems ($1.99)`}
                 </Text>
               </TouchableOpacity>
             </View>
 
             {/* Daily Rotating Offers */}
-            <Text style={styles.sectionHeader}>DAILY ROTATING DEALS (RESETS IN 14H)</Text>
+            <Text style={styles.sectionHeader}>Daily Deals · Resets in 14h</Text>
             {dailyDeals.map((deal) => (
               <View key={deal.id} style={styles.dealCard}>
                 <Text style={styles.dealIcon}>{deal.icon}</Text>
                 <View style={styles.dealInfo}>
                   <Text style={styles.dealTitle}>{deal.title}</Text>
-                  <Text style={styles.dealDiscount}>🔥 -{deal.discountPct}% Daily Discount</Text>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+                    <GlyphIcon name="flame" size={11} color="#C83E4D" />
+                    <Text style={styles.dealDiscount}>-{deal.discountPct}% Daily Offer</Text>
+                  </View>
                 </View>
                 {deal.purchased ? (
                   <View style={styles.claimedPill}>
-                    <Text style={styles.claimedText}>✓ CLAIMED</Text>
+                    <Text style={styles.claimedText}>Claimed</Text>
                   </View>
                 ) : (
                   <TouchableOpacity
                     disabled={isProcessing}
-                    style={styles.buyDealBtn}
+                    style={[styles.buyDealBtn, { flexDirection: 'row', alignItems: 'center', gap: 5 }]}
                     onPress={() => handleBuyDailyDeal(deal)}
                   >
-                    <Text style={styles.buyDealBtnText}>
-                      {deal.currency === 'gold' ? '🪙 ' : '💎 '}
-                      {deal.price}
-                    </Text>
+                    <GlyphIcon
+                      name={deal.currency === 'gold' ? 'gold' : 'gem'}
+                      size={12}
+                      color={deal.currency === 'gold' ? '#D4A359' : '#58A6FF'}
+                    />
+                    <Text style={styles.buyDealBtnText}>{deal.price}</Text>
                   </TouchableOpacity>
                 )}
               </View>
@@ -227,10 +245,13 @@ export const ShopScreen: React.FC<Props> = ({
             {/* Battle Pass Cross-Promo CTA */}
             <TouchableOpacity style={styles.battlePassCta} onPress={onOpenBattlePass}>
               <View>
-                <Text style={styles.bpCtaTitle}>👑 SEASON 1 BATTLE PASS</Text>
-                <Text style={styles.bpCtaSub}>Claim 50 tiers of exclusive rewards</Text>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                  <GlyphIcon name="crown" size={14} color="#D4A359" />
+                  <Text style={styles.bpCtaTitle}>Season 1 Pass</Text>
+                </View>
+                <Text style={styles.bpCtaSub}>50 seasonal reward tiers</Text>
               </View>
-              <Text style={styles.bpCtaArrow}>VIEW LADDER ➔</Text>
+              <Text style={styles.bpCtaArrow}>Open Pass</Text>
             </TouchableOpacity>
           </>
         )}
@@ -242,13 +263,15 @@ export const ShopScreen: React.FC<Props> = ({
             <View style={styles.vipPassCard}>
               <View style={styles.vipTag}>
                 <Text style={styles.vipTagText}>
-                  {profile.hasNoAds ? 'ACTIVE' : 'BEST SELLER'}
+                  {profile.hasNoAds ? 'Active' : 'Supporter'}
                 </Text>
               </View>
-              <Text style={styles.vipPassIcon}>🛡️</Text>
-              <Text style={styles.vipPassTitle}>Founder Vanguard Supporter Pass</Text>
+              <View style={{ marginBottom: 8 }}>
+                <GlyphIcon name="shield" size={26} color="#58A6FF" />
+              </View>
+              <Text style={styles.vipPassTitle}>Founder Vanguard Pass</Text>
               <Text style={styles.vipPassDesc}>
-                Permanently unlocks Founder Vanguard crest and grants enhanced daily supply caches!
+                Unlocks the Founder Vanguard crest and upgrades daily supply caches permanently.
               </Text>
               <TouchableOpacity
                 disabled={profile.hasNoAds || isProcessing}
@@ -256,18 +279,20 @@ export const ShopScreen: React.FC<Props> = ({
                 onPress={() => handleBuyProduct('com.aether.founder_supporter_pass')}
               >
                 <Text style={styles.buyVipBtnText}>
-                  {profile.hasNoAds ? '✓ OWNED FOREVER' : 'UNLOCK FOUNDER PASS ($4.99)'}
+                  {profile.hasNoAds ? 'Owned' : 'Unlock Founder Pass ($4.99)'}
                 </Text>
               </TouchableOpacity>
             </View>
 
             {/* Monthly VIP Subscription */}
             <View style={styles.monthlyVipCard}>
-              <Text style={styles.monthlyVipIcon}>🌟</Text>
+              <View style={{ marginRight: 12 }}>
+                <GlyphIcon name="star" size={22} color="#D4A359" />
+              </View>
               <View style={styles.monthlyVipInfo}>
                 <Text style={styles.monthlyVipTitle}>Monthly Ascendant VIP</Text>
                 <Text style={styles.monthlyVipSub}>
-                  +50 Gems Daily, +25% Gold on all matches & Spire runs!
+                  +50 Gems daily and +25% Gold on all matches.
                 </Text>
               </View>
               <TouchableOpacity
@@ -276,13 +301,13 @@ export const ShopScreen: React.FC<Props> = ({
                 onPress={() => handleBuyProduct('com.aether.vip_subscription')}
               >
                 <Text style={styles.monthlyVipBtnText}>
-                  {profile.isVip ? 'ACTIVE' : '$4.99/mo'}
+                  {profile.isVip ? 'Active' : '$4.99/mo'}
                 </Text>
               </TouchableOpacity>
             </View>
 
             {/* Hard Currency Gem Bundles */}
-            <Text style={styles.sectionHeader}>RADIANT GEM TREASURY</Text>
+            <Text style={styles.sectionHeader}>Gem Treasury</Text>
             <View style={styles.gemGrid}>
               {IAP_PRODUCTS.filter((p) => p.gemAmount && p.id.includes('tier')).map((product) => (
                 <View key={product.id} style={styles.gemCard}>
@@ -293,7 +318,7 @@ export const ShopScreen: React.FC<Props> = ({
                   )}
                   <Text style={styles.gemIcon}>{product.icon}</Text>
                   <Text style={styles.gemAmountText}>
-                    {product.gemAmount} 💎
+                    {product.gemAmount} Gems
                   </Text>
                   {product.bonusGems ? (
                     <Text style={styles.gemBonusText}>+{product.bonusGems} Bonus</Text>
@@ -316,11 +341,13 @@ export const ShopScreen: React.FC<Props> = ({
           <>
             {/* Pity Counter Status */}
             <View style={styles.pityBanner}>
-              <Text style={styles.pityBannerIcon}>🔮</Text>
+              <View style={{ marginRight: 12 }}>
+                <GlyphIcon name="gem" size={22} color="#A371F7" />
+              </View>
               <View style={styles.pityBannerTextContainer}>
-                <Text style={styles.pityBannerTitle}>Legendary Pity Counter</Text>
+                <Text style={styles.pityBannerTitle}>Legendary Guarantee</Text>
                 <Text style={styles.pityBannerSub}>
-                  Pity Progress: {pityCount} / 10 (Guaranteed Legendary when full!)
+                  Progress: {pityCount} / 10 toward guaranteed Legendary card
                 </Text>
               </View>
             </View>
@@ -332,16 +359,21 @@ export const ShopScreen: React.FC<Props> = ({
                   <Text style={styles.crateItemTitle}>{crate.title}</Text>
                   <Text style={styles.crateItemDesc}>{crate.description}</Text>
                   <Text style={styles.crateDropDetail}>
-                    Drops {crate.dropCount} Cards • +{crate.minGold}-{crate.maxGold} Gold
+                    {crate.dropCount} Cards · +{crate.minGold}-{crate.maxGold} Gold
                   </Text>
                 </View>
                 <TouchableOpacity
                   disabled={isProcessing}
-                  style={styles.openCrateBtn}
+                  style={[styles.openCrateBtn, { flexDirection: 'row', alignItems: 'center', gap: 5 }]}
                   onPress={() => handleOpenCrate(crate.id)}
                 >
+                  <GlyphIcon
+                    name={crate.goldCost > 0 ? 'gold' : 'gem'}
+                    size={12}
+                    color={crate.goldCost > 0 ? '#D4A359' : '#58A6FF'}
+                  />
                   <Text style={styles.openCrateBtnText}>
-                    {crate.goldCost > 0 ? `🪙 ${crate.goldCost}` : `💎 ${crate.gemCost}`}
+                    {crate.goldCost > 0 ? crate.goldCost : crate.gemCost}
                   </Text>
                 </TouchableOpacity>
               </View>
@@ -354,18 +386,21 @@ export const ShopScreen: React.FC<Props> = ({
           <View style={styles.featuredCard}>
             <View style={styles.featuredTag}>
               <Text style={styles.featuredTagText}>
-                {profile.hasNoAds ? 'FOUNDER SUPPLY DROP' : 'VANGUARD REQUISITION'}
+                {profile.hasNoAds ? 'Founder Supply' : 'Daily Supply'}
               </Text>
             </View>
-            <Text style={styles.packIcon}>🎁</Text>
-            <Text style={styles.packTitle}>Daily Tactical Requisition Cache</Text>
+            <View style={{ marginBottom: 10 }}>
+              <GlyphIcon name="shop" size={28} color="#3FB950" />
+            </View>
+            <Text style={styles.packTitle}>Daily Supply Cache</Text>
             <Text style={styles.packDesc}>
-              Claim your Citadel Vanguard supply drop to receive +150 Credits and +15 Radiant Gems for your next ascent!
+              Claim +150 Gold and +15 Gems once per reset.
             </Text>
 
-            <TouchableOpacity style={styles.watchAdBtn} onPress={onWatchAdForPack}>
+            <TouchableOpacity style={[styles.watchAdBtn, { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 }]} onPress={onWatchAdForPack}>
+              <GlyphIcon name="bolt" size={14} color="#FFFFFF" />
               <Text style={styles.watchAdText}>
-                ⚡ CLAIM DAILY SUPPLY CACHE (+150 GOLD / +15 GEMS)
+                Claim Supply (+150 Gold · +15 Gems)
               </Text>
             </TouchableOpacity>
           </View>
@@ -385,30 +420,39 @@ export const ShopScreen: React.FC<Props> = ({
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#0A0F1D',
+    backgroundColor: '#090D16',
   },
   topBar: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: 16,
-    paddingVertical: 12,
+    paddingVertical: 10,
+    backgroundColor: '#0D1117',
     borderBottomWidth: 1,
-    borderBottomColor: '#1E293B',
+    borderBottomColor: '#21262D',
   },
   backBtn: {
-    padding: 6,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    minHeight: 36,
+    backgroundColor: '#161B22',
+    borderRadius: 6,
+    borderWidth: 1,
+    borderColor: '#30363D',
   },
   backText: {
-    color: '#94A3B8',
+    color: '#C9D1D9',
     fontSize: 12,
-    fontWeight: '800',
+    fontWeight: '600',
   },
   title: {
-    color: '#F8FAFC',
-    fontSize: 13,
-    fontWeight: '900',
-    letterSpacing: 0.5,
+    color: '#F0F6FC',
+    fontSize: 15,
+    fontWeight: '800',
   },
   currencies: {
     flexDirection: 'row',
@@ -417,42 +461,51 @@ const styles = StyleSheet.create({
   currencyPill: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#1E293B',
-    borderRadius: 12,
+    backgroundColor: '#161B22',
+    borderWidth: 1,
+    borderColor: '#30363D',
+    borderRadius: 6,
     paddingHorizontal: 8,
-    paddingVertical: 4,
+    paddingVertical: 5,
   },
   curIcon: {
     fontSize: 11,
     marginRight: 4,
   },
   curAmount: {
-    color: '#FFF',
-    fontSize: 11,
-    fontWeight: '800',
+    color: '#F0F6FC',
+    fontSize: 11.5,
+    fontWeight: '700',
   },
   tabBar: {
     flexDirection: 'row',
-    backgroundColor: '#0F172A',
+    backgroundColor: '#0D1117',
     borderBottomWidth: 1,
-    borderBottomColor: '#1E293B',
+    borderBottomColor: '#21262D',
   },
   tabItem: {
     flex: 1,
-    paddingVertical: 10,
+    paddingVertical: 11,
     alignItems: 'center',
+    justifyContent: 'center',
+  },
+  tabInner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
   },
   tabItemActive: {
     borderBottomWidth: 2,
-    borderBottomColor: '#38BDF8',
+    borderBottomColor: '#58A6FF',
   },
   tabText: {
-    color: '#64748B',
-    fontSize: 10,
-    fontWeight: '800',
+    color: '#8B949E',
+    fontSize: 12,
+    fontWeight: '600',
   },
   tabTextActive: {
-    color: '#38BDF8',
+    color: '#58A6FF',
+    fontWeight: '700',
   },
   content: {
     padding: 16,
@@ -460,24 +513,28 @@ const styles = StyleSheet.create({
     gap: 16,
   },
   starterCard: {
-    backgroundColor: '#1E1B4B',
-    borderRadius: 16,
+    backgroundColor: '#161B22',
+    borderRadius: 10,
     padding: 18,
     alignItems: 'center',
-    borderWidth: 2,
-    borderColor: '#F59E0B',
+    borderWidth: 1,
+    borderColor: '#30363D',
+    borderTopWidth: 2,
+    borderTopColor: '#D4A359',
   },
   starterTag: {
-    backgroundColor: '#F59E0B',
-    borderRadius: 6,
+    backgroundColor: '#0D1117',
+    borderWidth: 1,
+    borderColor: '#D4A35966',
+    borderRadius: 5,
     paddingHorizontal: 8,
     paddingVertical: 3,
     marginBottom: 8,
   },
   starterTagText: {
-    color: '#0F172A',
-    fontSize: 9,
-    fontWeight: '900',
+    color: '#D4A359',
+    fontSize: 10.5,
+    fontWeight: '700',
   },
   starterIcon: {
     fontSize: 36,

@@ -1,9 +1,11 @@
 import React, { useState } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, ScrollView, Alert } from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity, ScrollView } from 'react-native';
 import { CardView } from '../components/CardView';
 import { CARD_COLLECTION, getCardById } from '../config/cards';
 import { Card } from '../types/card';
 import { SoundService } from '../services/soundService';
+import { AppFeedback } from '../components/AppFeedbackProvider';
+import { GlyphIcon } from '../components/GlyphIcon';
 
 interface Props {
   currentDeckIds: string[];
@@ -28,7 +30,7 @@ export const DeckBuilderScreen: React.FC<Props> = ({
 
   const handleRemoveFromDeck = (index: number) => {
     if (deckIds.length <= 10) {
-      Alert.alert('Deck Minimum', 'Your deck must contain at least 10 cards.');
+      AppFeedback.notify('Deck Minimum', 'Your deck must contain at least 10 cards.', 'warning');
       return;
     }
     SoundService.playButtonClick();
@@ -39,12 +41,16 @@ export const DeckBuilderScreen: React.FC<Props> = ({
 
   const handleAddToDeck = (cardId: string) => {
     if (deckIds.length >= 15) {
-      Alert.alert('Deck Limit', 'Maximum deck size is 15 cards.');
+      AppFeedback.notify('Deck Limit', 'Maximum deck size is 15 cards.', 'warning');
       return;
     }
     const count = deckIds.filter(id => id === cardId).length;
     if (count >= 2) {
-      Alert.alert('Duplicate Limit', 'You can only have up to 2 copies of the same card in your deck.');
+      AppFeedback.notify(
+        'Duplicate Limit',
+        'You can only have up to 2 copies of the same card in your deck.',
+        'warning'
+      );
       return;
     }
     SoundService.playCardDrop();
@@ -53,7 +59,7 @@ export const DeckBuilderScreen: React.FC<Props> = ({
 
   const handleSave = () => {
     onSaveDeck(deckIds);
-    Alert.alert('Deck Saved', 'Your battle deck has been updated!');
+    AppFeedback.notify('Deck Saved', 'Your battle deck has been saved.', 'success');
     onBack();
   };
 
@@ -62,17 +68,19 @@ export const DeckBuilderScreen: React.FC<Props> = ({
       {/* Top Bar */}
       <View style={styles.topBar}>
         <TouchableOpacity style={styles.backBtn} onPress={onBack}>
-          <Text style={styles.backText}>‹ BACK</Text>
+          <GlyphIcon name="back" size={14} color="#8B949E" />
+          <Text style={styles.backText}>Lobby</Text>
         </TouchableOpacity>
-        <Text style={styles.title}>DECK BUILDER ({deckIds.length}/15)</Text>
+        <Text style={styles.title}>Deck Builder · {deckIds.length}/15</Text>
         <TouchableOpacity style={styles.saveBtn} onPress={handleSave}>
-          <Text style={styles.saveText}>SAVE</Text>
+          <GlyphIcon name="check" size={13} color="#FFFFFF" />
+          <Text style={styles.saveText}>Save</Text>
         </TouchableOpacity>
       </View>
 
       {/* Active Deck Strip */}
       <View style={styles.deckSection}>
-        <Text style={styles.sectionHeader}>ACTIVE BATTLE DECK (Tap card to remove)</Text>
+        <Text style={styles.sectionHeader}>Active Deck · Tap card to remove</Text>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.deckScroll}>
           {deckCards.map((card, idx) => (
             <CardView
@@ -94,14 +102,14 @@ export const DeckBuilderScreen: React.FC<Props> = ({
             onPress={() => setFilterType(tab)}
           >
             <Text style={[styles.filterTabText, filterType === tab && styles.filterTabTextActive]}>
-              {tab.toUpperCase()}S
+              {tab === 'all' ? 'All' : tab === 'unit' ? 'Units' : 'Spells'}
             </Text>
           </TouchableOpacity>
         ))}
       </View>
 
       {/* Collection Catalog */}
-      <Text style={styles.collectionHeader}>CARD COLLECTION (Tap to add to deck)</Text>
+      <Text style={styles.collectionHeader}>Card Collection · Tap card to add</Text>
       <ScrollView contentContainerStyle={styles.catalogGrid} showsVerticalScrollIndicator={false}>
         {availableCards.map(card => {
           const inDeckCount = deckIds.filter(id => id === card.id).length;
@@ -122,8 +130,8 @@ export const DeckBuilderScreen: React.FC<Props> = ({
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#0F172A',
-    paddingTop: 8,
+    backgroundColor: '#090D16',
+    paddingTop: 4,
   },
   topBar: {
     flexDirection: 'row',
@@ -131,41 +139,57 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     paddingHorizontal: 16,
     paddingVertical: 10,
+    backgroundColor: '#0D1117',
     borderBottomWidth: 1,
-    borderBottomColor: '#1E293B',
+    borderBottomColor: '#21262D',
   },
   backBtn: {
-    padding: 6,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    minHeight: 36,
+    backgroundColor: '#161B22',
+    borderRadius: 6,
+    borderWidth: 1,
+    borderColor: '#30363D',
   },
   backText: {
-    color: '#94A3B8',
+    color: '#C9D1D9',
     fontSize: 12,
-    fontWeight: '800',
+    fontWeight: '600',
   },
   title: {
-    color: '#F8FAFC',
-    fontSize: 14,
-    fontWeight: '900',
+    color: '#F0F6FC',
+    fontSize: 15,
+    fontWeight: '800',
   },
   saveBtn: {
-    backgroundColor: '#059669',
-    paddingHorizontal: 12,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    backgroundColor: '#238636',
+    borderWidth: 1,
+    borderColor: '#3FB950',
+    paddingHorizontal: 14,
     paddingVertical: 6,
-    borderRadius: 8,
+    borderRadius: 6,
+    minHeight: 36,
   },
   saveText: {
-    color: '#FFF',
-    fontSize: 11,
-    fontWeight: '800',
+    color: '#FFFFFF',
+    fontSize: 12,
+    fontWeight: '700',
   },
   deckSection: {
     paddingVertical: 10,
     borderBottomWidth: 1,
-    borderBottomColor: '#1E293B',
+    borderBottomColor: '#21262D',
   },
   sectionHeader: {
-    color: '#94A3B8',
-    fontSize: 10,
+    color: '#8B949E',
+    fontSize: 11,
     fontWeight: '700',
     paddingHorizontal: 16,
     marginBottom: 6,
@@ -176,35 +200,35 @@ const styles = StyleSheet.create({
   filterRow: {
     flexDirection: 'row',
     justifyContent: 'center',
-    paddingVertical: 8,
+    paddingVertical: 10,
     gap: 8,
   },
   filterTab: {
     paddingHorizontal: 14,
-    paddingVertical: 4,
-    borderRadius: 12,
-    backgroundColor: '#1E293B',
+    paddingVertical: 6,
+    borderRadius: 6,
+    backgroundColor: '#161B22',
     borderWidth: 1,
-    borderColor: '#334155',
+    borderColor: '#30363D',
   },
   filterTabActive: {
-    backgroundColor: '#2563EB',
-    borderColor: '#60A5FA',
+    backgroundColor: '#1F6FEB',
+    borderColor: '#58A6FF',
   },
   filterTabText: {
-    color: '#94A3B8',
-    fontSize: 10,
-    fontWeight: '700',
+    color: '#8B949E',
+    fontSize: 11.5,
+    fontWeight: '600',
   },
   filterTabTextActive: {
-    color: '#FFF',
+    color: '#FFFFFF',
   },
   collectionHeader: {
-    color: '#94A3B8',
-    fontSize: 10,
+    color: '#8B949E',
+    fontSize: 11,
     fontWeight: '700',
     paddingHorizontal: 16,
-    marginTop: 4,
+    marginTop: 2,
     marginBottom: 8,
   },
   catalogGrid: {

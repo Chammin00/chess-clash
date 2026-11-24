@@ -79,16 +79,16 @@ export const ChessBoardView: React.FC<ChessBoardViewProps> = ({
   useEffect(() => {
     if (lastMove && lastMove.captured) {
       // 1. Transient Heavy Haptic punch (35ms feel)
-      try {
-        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy);
-      } catch (_) {}
+      if (Platform.OS !== 'web') {
+        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy).catch(() => {});
+      }
 
       // 2. Micro screen shake
       Animated.sequence([
-        Animated.timing(shakeAnim, { toValue: 4, duration: 30, useNativeDriver: true }),
-        Animated.timing(shakeAnim, { toValue: -4, duration: 30, useNativeDriver: true }),
-        Animated.timing(shakeAnim, { toValue: 2, duration: 30, useNativeDriver: true }),
-        Animated.timing(shakeAnim, { toValue: 0, duration: 30, useNativeDriver: true }),
+        Animated.timing(shakeAnim, { toValue: 4, duration: 30, useNativeDriver: Platform.OS !== 'web' }),
+        Animated.timing(shakeAnim, { toValue: -4, duration: 30, useNativeDriver: Platform.OS !== 'web' }),
+        Animated.timing(shakeAnim, { toValue: 2, duration: 30, useNativeDriver: Platform.OS !== 'web' }),
+        Animated.timing(shakeAnim, { toValue: 0, duration: 30, useNativeDriver: Platform.OS !== 'web' }),
       ]).start();
 
       // 3. Capture Particle Burst
@@ -132,9 +132,9 @@ export const ChessBoardView: React.FC<ChessBoardViewProps> = ({
 
   const handleSquarePress = (pos: Position) => {
     // Kinesthetic touch-down feedback: 12ms ultra-light haptic tap
-    try {
-      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    } catch (_) {}
+    if (Platform.OS !== 'web') {
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+    }
 
     // Check if target move is a capture for hit-stop pause
     const isTargetCapture = validMoves.some(

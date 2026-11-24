@@ -2,6 +2,7 @@ import React from 'react';
 import { View, Text, StyleSheet, Modal, TouchableOpacity } from 'react-native';
 import { RankBadge } from '../components/RankBadge';
 import { MatchResultData } from '../types/game';
+import { GlyphIcon } from '../components/GlyphIcon';
 
 interface Props {
   visible: boolean;
@@ -29,9 +30,12 @@ export const MatchResultModal: React.FC<Props> = ({
         <View style={[styles.card, isWin ? styles.winBorder : styles.lossBorder]}>
           {/* Result Banner */}
           <View style={[styles.banner, isWin ? styles.winBanner : styles.lossBanner]}>
-            <Text style={styles.bannerText}>
-              {isWin ? '🏆 VICTORY! 🏆' : '💀 DEFEAT 💀'}
-            </Text>
+            <View style={styles.bannerRow}>
+              <GlyphIcon name={isWin ? 'trophy' : 'skull'} size={22} color="#FFFFFF" />
+              <Text style={styles.bannerText}>
+                {isWin ? 'VICTORY!' : 'DEFEAT'}
+              </Text>
+            </View>
           </View>
 
           {/* MMR Display Section */}
@@ -96,11 +100,11 @@ export const MatchResultModal: React.FC<Props> = ({
             <Text style={styles.sectionTitle}>BATTLE REWARDS</Text>
             <View style={styles.rewardPillsRow}>
               <View style={styles.rewardPill}>
-                <Text style={styles.rewardIcon}>🪙</Text>
+                <GlyphIcon name="gold" size={14} color="#FBBF24" style={{ marginRight: 6 }} />
                 <Text style={styles.rewardAmount}>+{finalGold} Gold</Text>
               </View>
               <View style={styles.rewardPill}>
-                <Text style={styles.rewardIcon}>⭐</Text>
+                <GlyphIcon name="star" size={14} color="#38BDF8" style={{ marginRight: 6 }} />
                 <Text style={styles.rewardAmount}>+{result.xpEarned} XP</Text>
               </View>
             </View>
@@ -109,7 +113,7 @@ export const MatchResultModal: React.FC<Props> = ({
           {/* Tactical Mastery Bonus Option */}
           {!rewardDoubled && isWin && (
             <TouchableOpacity style={styles.adRewardBtn} onPress={onWatchAdForDoubleRewards}>
-              <Text style={styles.adRewardIcon}>⚡</Text>
+              <GlyphIcon name="bolt" size={22} color="#FBBF24" style={{ marginRight: 12 }} />
               <View style={styles.adRewardTextCol}>
                 <Text style={styles.adRewardTitle}>CLAIM VICTORY OVERDRIVE BONUS</Text>
                 <Text style={styles.adRewardSub}>Extract +{result.goldEarned} Bonus Credits from the Rift Core</Text>
@@ -119,13 +123,15 @@ export const MatchResultModal: React.FC<Props> = ({
 
           {rewardDoubled && (
             <View style={styles.rewardDoubledBanner}>
-              <Text style={styles.doubledText}>🎉 2X GOLD CLAIMED!</Text>
+              <GlyphIcon name="check" size={14} color="#34D399" />
+              <Text style={styles.doubledText}>2X GOLD CLAIMED!</Text>
             </View>
           )}
 
           {/* Continue CTA */}
           <TouchableOpacity style={styles.continueBtn} onPress={onContinue}>
-            <Text style={styles.continueText}>CONTINUE TO LOBBY ➔</Text>
+            <Text style={styles.continueText}>CONTINUE TO LOBBY</Text>
+            <GlyphIcon name="arrow" size={14} color="#FFFFFF" style={{ marginLeft: 6 }} />
           </TouchableOpacity>
         </View>
       </View>
@@ -162,6 +168,11 @@ const styles = StyleSheet.create({
     paddingVertical: 14,
     alignItems: 'center',
     marginBottom: 16,
+  },
+  bannerRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
   },
   winBanner: {
     backgroundColor: '#059669',
@@ -344,6 +355,9 @@ const styles = StyleSheet.create({
     fontSize: 9,
   },
   rewardDoubledBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
     backgroundColor: 'rgba(5, 150, 105, 0.2)',
     borderColor: '#10B981',
     borderWidth: 1,
@@ -358,6 +372,8 @@ const styles = StyleSheet.create({
     fontWeight: '800',
   },
   continueBtn: {
+    flexDirection: 'row',
+    justifyContent: 'center',
     backgroundColor: '#2563EB',
     width: '90%',
     paddingVertical: 14,

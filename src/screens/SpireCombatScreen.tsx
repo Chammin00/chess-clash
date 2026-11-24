@@ -1,12 +1,13 @@
 import React, { useState, useEffect } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, ScrollView, Alert, Modal } from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity, ScrollView, Modal } from 'react-native';
 import { SpireHero, SpireEnemy, SpireCard, FloatingText } from '../types/spire';
-import { EnemyView } from '../components/EnemyView';
 import { SpireHeroView } from '../components/SpireHeroView';
 import { SpireCardView } from '../components/SpireCardView';
 import { SpireCombatEngine } from '../services/spireCombatEngine';
 import { SpireReviveModal } from '../components/SpireReviveModal';
 import { GameStudioEngine } from '../services/gameStudioEngine';
+import { AppFeedback } from '../components/AppFeedbackProvider';
+import { GlyphIcon } from '../components/GlyphIcon';
 import {
   AfroAsianMotionStage,
   ActiveMotionCue,
@@ -53,7 +54,7 @@ export const SpireCombatScreen: React.FC<Props> = ({
   const [inspectedPile, setInspectedPile] = useState<{ title: string; cards: SpireCard[] } | null>(null);
   const [showFullLog, setShowFullLog] = useState<boolean>(false);
   const [hitStopActive, setHitStopActive] = useState<boolean>(false);
-  const [jukeboxActive, setJukeboxActive] = useState<boolean>(GameStudioEngine.isJukeboxPlaying());
+  const [hapticsActive, setHapticsActive] = useState<boolean>(GameStudioEngine.isHapticsEnabled());
   const [motionCue, setMotionCue] = useState<ActiveMotionCue | null>(null);
 
   useEffect(() => {
@@ -69,11 +70,11 @@ export const SpireCombatScreen: React.FC<Props> = ({
 
     const card = hero.hand[index];
     if (card.unplayable) {
-      Alert.alert('Protocol Locked', `${card.name} is an unplayable Status/Curse card.`);
+      AppFeedback.notify('Protocol Locked', `${card.name} is an unplayable Status/Curse card.`, 'warning');
       return;
     }
     if (hero.energy < card.cost) {
-      Alert.alert('Energy Depleted', `This action requires ${card.cost} Energy.`);
+      AppFeedback.notify('Energy Depleted', `This action requires ${card.cost} Energy.`, 'warning');
       return;
     }
 
@@ -295,7 +296,7 @@ export const SpireCombatScreen: React.FC<Props> = ({
           style={styles.pileBadge}
           onPress={() => setInspectedPile({ title: 'DRAW MATRIX (UNORDERED)', cards: hero.drawPile })}
         >
-          <Text style={styles.pileIcon}>🃏</Text>
+          <GlyphIcon name="deck" size={13} color="#58A6FF" style={styles.pileIcon} />
           <Text style={styles.pileText}>DRAW: {hero.drawPile.length}</Text>
         </TouchableOpacity>
 
@@ -303,7 +304,7 @@ export const SpireCombatScreen: React.FC<Props> = ({
           style={styles.pileBadge}
           onPress={() => setInspectedPile({ title: 'DISCARD MATRIX', cards: hero.discardPile })}
         >
-          <Text style={styles.pileIcon}>🗑️</Text>
+          <GlyphIcon name="scroll" size={13} color="#8B949E" style={styles.pileIcon} />
           <Text style={styles.pileText}>DISCARD: {hero.discardPile.length}</Text>
         </TouchableOpacity>
 
@@ -311,15 +312,21 @@ export const SpireCombatScreen: React.FC<Props> = ({
           style={[styles.pileBadge, hero.exhaustPile.length > 0 && styles.exhaustBadgeActive]}
           onPress={() => setInspectedPile({ title: 'EXHAUSTED PROTOCOLS', cards: hero.exhaustPile })}
         >
-          <Text style={styles.pileIcon}>🔥</Text>
+          <GlyphIcon name="flame" size={13} color="#F85149" style={styles.pileIcon} />
           <Text style={styles.pileText}>EXHAUST: {hero.exhaustPile.length}</Text>
         </TouchableOpacity>
 
         <TouchableOpacity
-          style={[styles.pileBadge, jukeboxActive && { borderColor: '#3FB950' }]}
-          onPress={() => setJukeboxActive(GameStudioEngine.toggleJukebox())}
+          style={[styles.pileBadge, hapticsActive && { borderColor: '#3FB950' }]}
+          onPress={() => setHapticsActive(GameStudioEngine.toggleHaptics())}
         >
-          <Text style={styles.pileText}>{jukeboxActive ? '🎵 SYNTH' : '🔇 SYNTH'}</Text>
+          <GlyphIcon
+            name="haptics"
+            size={13}
+            color={hapticsActive ? '#3FB950' : '#6E7681'}
+            style={styles.pileIcon}
+          />
+          <Text style={styles.pileText}>{hapticsActive ? 'HAPTIC ON' : 'HAPTIC OFF'}</Text>
         </TouchableOpacity>
       </View>
 
@@ -332,15 +339,6 @@ export const SpireCombatScreen: React.FC<Props> = ({
         warriorName={customWarriorName || warriorProfile.name}
         warriorTitle={warriorProfile.title}
         weaponName={warriorProfile.weaponName}
-        portraitUri={
-          warriorProfile.id === 'kodachi_phantom'
-            ? '/assets/warriors/warrior_kodachi.png'
-            : warriorProfile.id === 'nunchaku_dragon'
-            ? '/assets/warriors/warrior_nunchaku.png'
-            : warriorProfile.id === 'kusarigama_mystic'
-            ? '/assets/warriors/warrior_kusarigama.png'
-            : '/assets/warriors/warrior_odachi.png'
-        }
         hero={hero}
         enemy={enemy}
         motionCue={motionCue}
@@ -354,7 +352,10 @@ export const SpireCombatScreen: React.FC<Props> = ({
         <Text numberOfLines={1} style={styles.tickerText}>
           {combatLogs.length > 0 ? combatLogs[0] : 'Operational: Tap card to preview, tap again to execute.'}
         </Text>
-        <Text style={styles.tickerExpandHint}>📜 LOG</Text>
+        <View style={styles.tickerLogPill}>
+          <GlyphIcon name="scroll" size={11} color="#8B949E" />
+          <Text style={styles.tickerExpandHint}>LOG</Text>
+        </View>
       </TouchableOpacity>
 
       {/* Confirmation Pill when Card is Selected */}
@@ -363,8 +364,9 @@ export const SpireCombatScreen: React.FC<Props> = ({
           style={styles.playConfirmBtn}
           onPress={() => executePlayCard(selectedCardIndex)}
         >
+          <GlyphIcon name="bolt" size={13} color="#070A13" />
           <Text style={styles.playConfirmText}>
-            ⚡ CONFIRM: EXECUTE {hero.hand[selectedCardIndex].name.toUpperCase()} (
+            CONFIRM: EXECUTE {hero.hand[selectedCardIndex].name.toUpperCase()} (
             {hero.hand[selectedCardIndex].cost} ENERGY)
           </Text>
         </TouchableOpacity>
@@ -405,8 +407,9 @@ export const SpireCombatScreen: React.FC<Props> = ({
         onPress={handleEndTurn}
       >
         <Text style={styles.endTurnText}>
-          {isEnemyTurn ? 'HOSTILE PHASE...' : 'END TURN ➔'}
+          {isEnemyTurn ? 'HOSTILE PHASE...' : 'END TURN'}
         </Text>
+        {!isEnemyTurn && <GlyphIcon name="arrow" size={13} color="#FFFFFF" style={{ marginLeft: 5 }} />}
       </TouchableOpacity>
 
       {/* Relic & Status Tooltip Modal */}
@@ -414,7 +417,10 @@ export const SpireCombatScreen: React.FC<Props> = ({
         <Modal transparent animationType="fade">
           <View style={styles.relicModalOverlay}>
             <View style={styles.relicModalCard}>
-              <Text style={styles.relicModalTitle}>🔍 {inspectedRelic.name}</Text>
+              <View style={styles.modalTitleRow}>
+                <GlyphIcon name="info" size={16} color="#58A6FF" />
+                <Text style={styles.relicModalTitle}>{inspectedRelic.name}</Text>
+              </View>
               <Text style={styles.relicModalDesc}>{inspectedRelic.desc}</Text>
               <TouchableOpacity
                 style={styles.relicModalClose}
@@ -466,7 +472,10 @@ export const SpireCombatScreen: React.FC<Props> = ({
         <Modal transparent animationType="fade">
           <View style={styles.relicModalOverlay}>
             <View style={[styles.relicModalCard, { maxHeight: '75%', width: '90%' }]}>
-              <Text style={styles.relicModalTitle}>📜 TACTICAL COMBAT LOG</Text>
+              <View style={styles.modalTitleRow}>
+                <GlyphIcon name="scroll" size={16} color="#58A6FF" />
+                <Text style={styles.relicModalTitle}>TACTICAL COMBAT LOG</Text>
+              </View>
               <ScrollView style={{ width: '100%', marginVertical: 10 }}>
                 {combatLogs.map((l, idx) => (
                   <Text key={idx} style={styles.logLineText}>
@@ -534,7 +543,6 @@ const styles = StyleSheet.create({
     zIndex: 90,
   },
   pileIcon: {
-    fontSize: 12,
     marginRight: 4,
   },
   pileText: {
@@ -564,16 +572,24 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     flex: 1,
   },
+  tickerLogPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    marginLeft: 8,
+  },
   tickerExpandHint: {
     color: '#94A3B8',
     fontSize: 9,
     fontWeight: '800',
-    marginLeft: 8,
   },
   playConfirmBtn: {
+    flexDirection: 'row',
+    justifyContent: 'center',
+    gap: 6,
     backgroundColor: '#00F0FF',
     marginHorizontal: 16,
-    paddingVertical: 9,
+    paddingVertical: 10,
     borderRadius: 8,
     alignItems: 'center',
     elevation: 6,
@@ -600,19 +616,29 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   endTurnBtn: {
-    position: 'absolute',
-    right: 12,
-    bottom: 84,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginHorizontal: 12,
+    marginTop: 4,
+    marginBottom: 8,
     backgroundColor: '#DC2626',
     borderWidth: 1.5,
     borderColor: '#F87171',
-    borderRadius: 20,
+    borderRadius: 10,
     paddingHorizontal: 16,
-    paddingVertical: 10,
-    elevation: 8,
+    paddingVertical: 11,
+    minHeight: 44,
+    elevation: 4,
     shadowColor: '#DC2626',
-    shadowOpacity: 0.6,
-    shadowRadius: 8,
+    shadowOpacity: 0.45,
+    shadowRadius: 6,
+  },
+  modalTitleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    marginBottom: 8,
   },
   endTurnDisabled: {
     backgroundColor: '#334155',

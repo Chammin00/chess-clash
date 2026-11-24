@@ -5,9 +5,9 @@ import {
   Text,
   Image,
   TouchableOpacity,
-  Platform,
 } from 'react-native';
 import { GwentCard, GwentRow } from '../types/gwent';
+import { resolveGwentArt } from '../data/assetRegistry';
 
 interface Props {
   card: GwentCard;
@@ -105,13 +105,11 @@ export const GwentCardView: React.FC<Props> = ({
       ]}
     >
       {/* High-Resolution Artwork */}
-      {Platform.OS === 'web' && (
-        <Image
-          source={{ uri: card.artUrl }}
-          style={styles.cardArtImage}
-          resizeMode="cover"
-        />
-      )}
+      <Image
+        source={resolveGwentArt(card.artUrl)}
+        style={styles.cardArtImage}
+        resizeMode="cover"
+      />
 
       {/* Hero Golden Sunburst Border Accent */}
       {card.isHero && <View style={styles.heroGlowOverlay} />}
